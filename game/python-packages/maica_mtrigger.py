@@ -628,7 +628,7 @@ class MTriggerBase(object):
         value = data.get(self.template.datakey) if self.template.datakey else None
         if value is None and self.template.name == common_affection_template.name:
             value = data.get("affection")
-        if self.perf_suggestion and "suggestion" in data:
+        if self.perf_suggestion and data.get("suggestion") is not None:
             return self.callback(data.get("suggestion"))
         if value is None and self.template.exprop.suggestion and "suggestion" in data:
             value = data.get("suggestion")

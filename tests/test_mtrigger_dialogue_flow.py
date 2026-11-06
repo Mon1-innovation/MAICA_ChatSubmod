@@ -58,7 +58,7 @@ def _music_trigger_runtime(music_choices, playing_name, current_track=None):
     }
     exec(compile(class_source, "trigger.rpy:MusicTrigger", "exec"), namespace)
     trigger = object.__new__(namespace["MusicTrigger"])
-    trigger.musics = ["__none__"] + [choice[0] for choice in music_choices]
+    trigger.musics = [choice[0] for choice in music_choices]
     return trigger, store, invalid
 
 

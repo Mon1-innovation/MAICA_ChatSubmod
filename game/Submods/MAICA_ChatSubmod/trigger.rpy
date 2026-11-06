@@ -33,9 +33,16 @@ init 999 python in maica:
             except Exception:
                 pass
 
+    def _reserved_mtrigger_item_error(display_name):
+        if isinstance(display_name, basestring) and display_name == "__none__":
+            return "reserved legacy item name"
+        return None
+
     def _add_mtrigger_item(target, trigger_name, source, display_name, mapped_value,
                            source_key=None, index=None):
-        reason = add_valid_mtrigger_item(target, display_name, mapped_value)
+        reason = _reserved_mtrigger_item_error(display_name)
+        if reason is None:
+            reason = add_valid_mtrigger_item(target, display_name, mapped_value)
         if reason is not None:
             log_invalid_mtrigger(
                 trigger_name,
@@ -119,13 +126,6 @@ init 999 python in maica:
                 "clothes",
                 "built-in fallback",
                 "玩家挑选",
-                "mas_pick_a_clothes",
-            )
-            _add_mtrigger_item(
-                self.clothes_data,
-                "clothes",
-                "built-in fallback",
-                "__none__",
                 "mas_pick_a_clothes",
             )
             source = "store.mas_selspr.CLOTH_SEL_MAP"
@@ -222,6 +222,8 @@ init 999 python in maica:
                 self.callback(clothes)
 
         def clothes_callback(self, clothes):
+            if clothes == "__none__":
+                clothes = "玩家挑选"
             if not _valid_mtrigger_selection(self.clothes_data, "clothes", clothes):
                 return
             return store.renpy.call("mtrigger_change_clothes", self.clothes_data[clothes])
@@ -234,7 +236,6 @@ init 999 python in maica:
     def get_unlocked_games():
         games = {}
         _add_mtrigger_item(games, "minigame", "built-in fallback", "玩家自行选择", "mas_pick_a_game")
-        _add_mtrigger_item(games, "minigame", "built-in fallback", "__none__", "mas_pick_a_game")
         _add_mtrigger_item(games, "minigame", "built-in fallback", "Pong", "game_pong")
         try:
             hangman_unlocked = (
@@ -346,6 +347,8 @@ init 999 python in maica:
 
         if item is None:
             return
+        if item == "__none__":
+            item = "玩家自行选择"
         if not _valid_mtrigger_selection(unlocked_games_dict, "minigame", item):
             return
         game_label = unlocked_games_dict[item]
@@ -478,13 +481,6 @@ init 999 python in maica:
         def get_weather_dict(self):
             source = "store.mas_weather.WEATHER_MAP"
             weathers = {}
-            _add_mtrigger_item(
-                weathers,
-                "weather",
-                "built-in fallback",
-                "__none__",
-                None,
-            )
             try:
                 import store.mas_weather as mas_weather
             except Exception as error:
@@ -699,8 +695,8 @@ init 999 python in maica:
             return current if current in self.musics else None
 
         def song_list(self):
-            m = ["__none__"]
-            seen = {"__none__": True}
+            m = []
+            seen = {}
             reserved = {
                 "__none__": True,
                 self.PLAYER_CHOICE: True,
@@ -889,13 +885,6 @@ init 999 python in maica:
                 "玩家挑选",
                 "mas_pick_a_clothes",
             )
-            _add_mtrigger_item(
-                self.clothes_data,
-                "hair",
-                "built-in fallback",
-                "__none__",
-                "mas_pick_a_clothes",
-            )
             source = "store.mas_selspr.HAIR_SEL_MAP"
             try:
                 hair_map = store.mas_selspr.HAIR_SEL_MAP
@@ -992,6 +981,8 @@ init 999 python in maica:
                 self.callback(clothes)
 
         def clothes_callback(self, clothes):
+            if clothes == "__none__":
+                clothes = "玩家挑选"
             if not _valid_mtrigger_selection(self.clothes_data, "hair", clothes):
                 return
             return store.renpy.call("mtrigger_change_hair", self.clothes_data[clothes])
@@ -1021,7 +1012,6 @@ init 999 python in maica:
 
         def refresh_accessories(self):
             self.accessory_data = {
-                "__none__": (None, None),
                 "wear|玩家挑选": ("wear", "mas_pick_a_clothes"),
             }
             source = "store.mas_selspr.ACS_SEL_MAP"
@@ -1032,7 +1022,10 @@ init 999 python in maica:
                         if not self.outfit_has_and_unlocked(key):
                             continue
                         display_name = accessory_map[key].display_name
-                        reason = mtrigger_item_error(display_name)
+                        reason = (
+                            mtrigger_item_error(display_name)
+                            or _reserved_mtrigger_item_error(display_name)
+                        )
                         if reason is not None:
                             log_invalid_mtrigger(
                                 "accessory",
@@ -1083,7 +1076,10 @@ init 999 python in maica:
                         if key not in store.mas_selspr.ACS_SEL_MAP:
                             continue
                         display_name = store.mas_selspr.ACS_SEL_MAP[key].display_name
-                        reason = mtrigger_item_error(display_name)
+                        reason = (
+                            mtrigger_item_error(display_name)
+                            or _reserved_mtrigger_item_error(display_name)
+                        )
                         if reason is not None:
                             log_invalid_mtrigger(
                                 "accessory",
@@ -1133,11 +1129,11 @@ init 999 python in maica:
         def accessory_callback(self, choice):
             if choice is None:
                 return
+            if choice == "__none__":
+                return
             if not _valid_mtrigger_selection(self.accessory_data, "accessory", choice):
                 return
             action, accessory = self.accessory_data[choice]
-            if choice == "__none__":
-                return
             if action == "unwear":
                 return store.renpy.call("mtrigger_unwear_acs", accessory)
             return store.renpy.call("mtrigger_change_acs", accessory)
