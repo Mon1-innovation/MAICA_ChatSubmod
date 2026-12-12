@@ -702,6 +702,12 @@ init 10 python:
             d['mas_player_bday'] = [persistent._mas_player_bday.year, persistent._mas_player_bday.month, persistent._mas_player_bday.day]
         d['mas_affection'] = store._mas_getAffection()
         d['target_lang'] = store.maica.maica_instance.target_lang
+        # sessions 必须序列化为字符串: 后端 session_early 用正则解析该字段
+        # (first_session/current_session_start 的 datetime(...) 等). 若按嵌套
+        # dict 上传, 会被 sanitize_persistent_dict 用 PERSISTENT_UPLOAD_KEYS
+        # 过滤掉全部内层键而变成 {}, 且 datetime/timedelta 不可 JSON 序列化.
+        if getattr(persistent, 'sessions', None) is not None:
+            d['sessions'] = str(persistent.sessions)
         del d['_preferences']
         try:
             d = maica_savefile.sanitize_persistent_dict(d)
