@@ -131,12 +131,20 @@ jobs:
       run: |
         cp README.md README_EN.md LICENSE game/Submods/MAICA_ChatSubmod/
 
-    - name: Create zip package
+    - name: Create zip packages
       run: |
-        zip -r MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip \
+        version="${{ steps.get_version.outputs.version }}"
+        # 常规包: 不含 Contents/ (macOS 专用运行时补充)
+        zip -r "MAICA_ChatSubmod-${version}.zip" \
           characters \
           game \
           lib
+        # mac 包: 额外携带 Contents/ (darwin-x86_64 的 Lib 补充)
+        zip -r "MAICA_ChatSubmod-${version}_mac.zip" \
+          characters \
+          game \
+          lib \
+          Contents
 
     - name: Generate Release Notes
       id: generate_release_notes
@@ -155,6 +163,7 @@ jobs:
         name: release-files
         path: |
           MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip
+          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}_mac.zip
           release_notes.md
         retention-days: 30
 
@@ -166,6 +175,7 @@ jobs:
         body_path: ${{ steps.generate_release_notes.outputs.RELEASE_NOTES_PATH }}
         files: |
           MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip
+          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}_mac.zip
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
