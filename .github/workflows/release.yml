@@ -140,7 +140,7 @@ jobs:
           game \
           lib
         # mac 包: 额外携带 Contents/ (darwin-x86_64 的 Lib 补充)
-        zip -r "MAICA_ChatSubmod-${version}_mac.zip" \
+        zip -r "MAICA_ChatSubmod-${version}-macosx.zip" \
           characters \
           game \
           lib \
@@ -163,7 +163,7 @@ jobs:
         name: release-files
         path: |
           MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip
-          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}_mac.zip
+          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}-macosx.zip
           release_notes.md
         retention-days: 30
 
@@ -175,7 +175,7 @@ jobs:
         body_path: ${{ steps.generate_release_notes.outputs.RELEASE_NOTES_PATH }}
         files: |
           MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip
-          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}_mac.zip
+          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}-macosx.zip
       env:
         GITHUB_TOKEN: ${{ github.token }}
 
