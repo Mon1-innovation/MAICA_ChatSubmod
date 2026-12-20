@@ -1,2 +1,7 @@
 *.command text eol=lf
 *.sh text eol=lf
+
+# Keep the runtime shims byte-identical across platforms.
+/Contents/MacOS/lib/darwin-x86_64/Lib/*.py text eol=lf
+/lib/windows-i686/Lib/*.py text eol=lf
+/lib/linux-*/lib/python2.7/*.py text eol=lf
