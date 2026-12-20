@@ -1,10 +1,12 @@
 # macOS 安装说明
 
-本文件针对 `MAICA_ChatSubmod-<版本>-macosx.zip`。常规包（无 `-macosx` 后缀）不需要看这里。
+请下载 `MAICA_ChatSubmod-<版本>-macosx.zip`。Windows、Android 和 Linux 使用 `-generic.zip`。
 
 ## 为什么 mac 包是分开的
 
-mac 包比常规包多带一个 `Contents/` 目录，里面是 7 个 Python 2 标准库模块：
+macOS 发行包内的 `game/Submods/MAICA_ChatSubmod/macosx/magick` 用于生成图片缩略图，无需单独安装 ImageMagick。该文件由发布流程构建，源码压缩包和 `-generic.zip` 均不包含它。
+
+macOS 包还包含 `Contents/` 目录，里面是 7 个 Python 2 标准库模块。
 
 ```
 Contents/MacOS/lib/darwin-x86_64/Lib/
@@ -21,17 +23,17 @@ Ren'Py 6.99 自带的 py2 标准库做过裁剪，`requests` / `urllib3` / `sgml
 | `game/`、`characters/` | 游戏根目录，6.99 打包产物为 `MAS.app/Contents/Resources/autorun/` |
 | `Contents/MacOS/lib/darwin-x86_64/Lib/*.py` | `MAS.app/Contents/MacOS/lib/darwin-x86_64/Lib/` |
 
-> 把整个 zip 合并进 `Contents/Resources/autorun` 会让补丁落到 `autorun/Contents/...`，**不会生效**；把整个 zip 合并进 `.app` 根目录又会让 `game/` 落到 `Contents/MacOS/game`，**子模组不会加载**。这两种都是常见错误。
+> 把整个 zip 合并进 `Contents/Resources/autorun` 会让补丁落到 `autorun/Contents/...`，**不会生效**。把整个 zip 合并进 `.app` 根目录又会让 `game/` 落到 `MAS.app/game`，**子模组不会加载**。
 
 ## 一键安装（推荐）
 
 1. 关闭游戏。
 2. 把 `.app` 放到可写位置（`~/Applications` 或 `/Applications`）。不要直接从 dmg 里运行，只读卷写不进去。
-3. 解压 `MAICA_ChatSubmod-<版本>-macosx.zip`。
-4. 在解压目录里双击 `mac_install.command`。
-   - 若提示“无法打开，因为来自身份不明的开发者”：右键 → 打开；或在终端里执行
+3. 完整解压 `MAICA_ChatSubmod-<版本>-macosx.zip`，保持 `macosx_install/`、`game/`、`characters/` 和 `Contents/` 在同一目录。
+4. 双击 [macosx_install/mac_install.command](mac_install.command)。
+   - 若解压工具丢失了执行权限，在终端进入解压后的根目录，执行
      ```
-     chmod +x mac_install.command && ./mac_install.command
+     chmod +x macosx_install/mac_install.command && ./macosx_install/mac_install.command
      ```
 5. 按提示确认 `.app`（脚本会先在解压目录、父目录、`~/Applications`、`/Applications` 里找名字带 MAS / Monika / Doki 的 `.app`，也可以直接把 `.app` 拖进终端窗口）。
 6. 看一遍摘要，确认后回车。脚本会依次合并 `game/`、`characters/`，写入 7 个补丁，并在检测到代码签名时询问是否 ad-hoc 重签。
@@ -47,10 +49,10 @@ Ren'Py 6.99 自带的 py2 标准库做过裁剪，`requests` / `urllib3` / `sgml
 ### 脚本参数
 
 ```
-./mac_install.command                        # 交互式
-./mac_install.command --app "/Applications/MAS.app"
-./mac_install.command --app "/Applications/MAS.app" --game "<游戏根目录>"
-./mac_install.command --app "/Applications/MAS.app" --shim-only --yes
+./macosx_install/mac_install.command                        # 交互式
+./macosx_install/mac_install.command --app "/Applications/MAS.app"
+./macosx_install/mac_install.command --app "/Applications/MAS.app" --game "<游戏根目录>"
+./macosx_install/mac_install.command --app "/Applications/MAS.app" --shim-only --yes
 ```
 
 | 参数 | 作用 |
@@ -71,7 +73,12 @@ Ren'Py 6.99 自带的 py2 标准库做过裁剪，`requests` / `urllib3` / `sgml
 1. **游戏内容**：解压 zip，把 `game/`、`characters/` 合并进 `MAS.app/Contents/Resources/autorun/`（对应 Windows 下“合并到游戏根目录”的位置）。
 2. **运行库补丁**：右键 `MAS.app` → 显示包内容 → 进入 `Contents/MacOS/lib/darwin-x86_64/Lib/`，把 zip 里 `Contents/MacOS/lib/darwin-x86_64/Lib/` 下的 7 个 `.py` 复制进去。目录已存在时直接粘贴、选择“合并”。
 
-zip 里的 `lib/`（`windows-i686`、`linux-*`）在 macOS 上用不到，忽略即可；不要把它复制到 `.app` 里。
+如果图片缩略图无法显示，在游戏根目录运行以下命令，恢复执行权限并检查 ImageMagick 是否能启动。
+
+```
+chmod u+x game/Submods/MAICA_ChatSubmod/macosx/magick
+game/Submods/MAICA_ChatSubmod/macosx/magick -version
+```
 
 ## 支持的构建布局
 
@@ -103,7 +110,7 @@ codesign --force --deep --sign - "/Applications/MAS.app"
 
 **Apple Silicon 能用吗**
 
-Ren'Py 6.99 是 x86_64 构建，在 Apple Silicon 上通过 Rosetta 2 运行，目录结构不变，按上面的步骤装即可。
+本包的 ImageMagick 以 macOS 10.15 为最低构建目标，和 Ren'Py 6.99 一样使用 x86_64 架构。在 Apple Silicon 上需要 Rosetta 2，安装步骤相同。
 
 **已经装过旧版本，怎么升级**
 

@@ -4,10 +4,10 @@
 # 适用于 Ren'Py 6.99 / darwin-x86_64 的 MAS macOS 构建。
 #
 # 用法:
-#   ./mac_install.command
-#   ./mac_install.command --app "/Applications/MAS.app"
-#   ./mac_install.command --app "/Applications/MAS.app" --game "/Applications/MAS.app/Contents/Resources/autorun"
-#   ./mac_install.command --app "/Applications/MAS.app" --shim-only --yes
+#   ./macosx_install/mac_install.command
+#   ./macosx_install/mac_install.command --app "/Applications/MAS.app"
+#   ./macosx_install/mac_install.command --app "/Applications/MAS.app" --game "/Applications/MAS.app/Contents/Resources/autorun"
+#   ./macosx_install/mac_install.command --app "/Applications/MAS.app" --shim-only --yes
 #
 # 选项:
 #   --app PATH       .app 路径(不填则自动探测/交互询问)
@@ -23,11 +23,12 @@
 set -u
 set -o pipefail
 
-PROG="mac_install.command"
-SELF_DIR=$(cd "$(dirname "$0")" && pwd)
-PKG_SHIM_DIR="$SELF_DIR/Contents/MacOS/lib/darwin-x86_64/Lib"
-PKG_GAME_DIR="$SELF_DIR/game"
-PKG_CHAR_DIR="$SELF_DIR/characters"
+PROG="macosx_install/mac_install.command"
+PKG_DIR=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+PKG_SHIM_DIR="$PKG_DIR/Contents/MacOS/lib/darwin-x86_64/Lib"
+PKG_GAME_DIR="$PKG_DIR/game"
+PKG_CHAR_DIR="$PKG_DIR/characters"
+MAGICK_PATH="Submods/MAICA_ChatSubmod/macosx/magick"
 
 APP=""
 GAME_BASE=""
@@ -62,7 +63,7 @@ MAICA ChatSubmod - macOS 安装脚本
   2) Contents/.../Lib/*.py       -> .app 内部的 python 运行库目录
 
 用法:
-  ./mac_install.command [选项]
+  ./macosx_install/mac_install.command [选项]
 
 选项:
   --app PATH       指定 .app(脚本会先自动寻找)
@@ -156,7 +157,7 @@ add_candidate() {
 
 collect_candidates() {
     local dir app
-    for dir in "$SELF_DIR" "$SELF_DIR/.." "$SELF_DIR/../.." "$HOME/Applications" "/Applications"; do
+    for dir in "$PKG_DIR" "$PKG_DIR/.." "$PKG_DIR/../.." "$HOME/Applications" "/Applications"; do
         [ -d "$dir" ] || continue
         for app in "$dir"/*.app; do
             [ -d "$app" ] || continue
@@ -289,6 +290,8 @@ install_game() {
 
     step "合并 game/ -> $base/game"
     copy_tree "$PKG_GAME_DIR" "$base/game" || return 1
+    # 部分解压工具会丢失可执行位，重签前恢复。
+    chmod u+x "$base/game/$MAGICK_PATH" || return 1
 
     if [ -d "$PKG_CHAR_DIR" ]; then
         step "合并 characters/ -> $base/characters"
@@ -416,7 +419,7 @@ main() {
     done
 
     say "MAICA ChatSubmod - macOS 安装"
-    say "包目录: $SELF_DIR"
+    say "包目录: $PKG_DIR"
 
     if [ "$(uname -s)" != "Darwin" ]; then
         warn "当前系统不是 macOS($(uname -s)), 继续执行可能不会生效."
@@ -425,7 +428,10 @@ main() {
 
     if [ ! -d "$PKG_SHIM_DIR" ]; then
         die "找不到 $PKG_SHIM_DIR
-请在解压出来的 mac 包根目录运行本脚本, 而不是在游戏目录或 Submods 目录里运行."
+请完整解压 -macosx.zip，保留 macosx_install 与 Contents 的相对位置。"
+    fi
+    if [ "$SHIM_ONLY" -eq 0 ] && [ ! -f "$PKG_GAME_DIR/$MAGICK_PATH" ]; then
+        die "找不到 game/$MAGICK_PATH，请使用完整的 -macosx.zip 发行包。"
     fi
 
     # ---- 定位 .app ----
