@@ -1,6 +1,10 @@
+import os
+import platform
 import struct
 import sys
+import textwrap
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -244,6 +248,54 @@ def _write_png_header(path, width, height):
         + b"IHDR"
         + struct.pack(">II", width, height)
     )
+
+
+def _configure_vista_platform(manager, **flags):
+    submod = PACKAGE_ROOT.parent / "Submods/MAICA_ChatSubmod"
+    source = (submod / "api.rpy").read_text(encoding="utf-8")
+    start = source.index("    maica_instance.vista_manager.android = ")
+    stop = source.index("    def sync_vista_files(", start)
+    renpy = SimpleNamespace(android=False, windows=False, linux=False, macintosh=False)
+    vars(renpy).update(flags)
+    exec(textwrap.dedent(source[start:stop]), {
+        "maica_instance": SimpleNamespace(vista_manager=manager),
+        "maica": SimpleNamespace(basedir=str(submod)),
+        "renpy": renpy,
+        "store": SimpleNamespace(renpy=renpy, ANDROID_MAGICK_BINPATH="libmas_magick.so"),
+        "os": os,
+    })
+
+
+@pytest.mark.parametrize("flags, expected", [
+    ({"windows": True}, "magick.exe"),
+    ({"linux": True}, "magick"),
+    ({"macintosh": True}, "macosx/magick"),
+    ({"android": True, "linux": True}, "libmas_magick.so"),
+])
+def test_vista_selects_platform_magick(flags, expected):
+    manager = MAICAVistaFilesManager("https://example.invalid", "")
+    _configure_vista_platform(manager, **flags)
+    if flags.get("android"):
+        assert manager.android and manager.magick_path == expected
+    else:
+        assert not manager.android
+        assert Path(manager.magick_path) == PACKAGE_ROOT.parent / "Submods/MAICA_ChatSubmod" / expected
+
+
+def test_source_install_generates_a_thumbnail_with_bundled_magick(tmp_path, monkeypatch):
+    if sys.platform not in ("win32", "linux") or platform.machine().lower() not in ("x86_64", "amd64"):
+        pytest.skip("source tree ships Windows and Linux x64 binaries")
+    manager = MAICAVistaFilesManager("https://example.invalid", "", cache_path=str(tmp_path))
+    _configure_vista_platform(manager, windows=sys.platform == "win32", linux=sys.platform == "linux")
+    if sys.platform == "linux":
+        # The CI runner has no FUSE mount privileges.
+        monkeypatch.setenv("APPIMAGE_EXTRACT_AND_RUN", "1")
+    source = PACKAGE_ROOT.parents[1] / "document/maica-rm-1.png"
+    entry = {"uuid": "source-install", "path": str(source)}
+    assert manager.ensure_thumbnail(entry)
+    path, width, height = manager.get_thumbnail_info(entry)
+    assert Path(path).is_file()
+    assert 0 < width <= 600 and 0 < height <= 300
 
 
 def test_vista_thumbnail_generation_is_external_bounded_and_png(monkeypatch, tmp_path):

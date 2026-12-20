@@ -14,7 +14,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  macos-magick:
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: .github/scripts
+        persist-credentials: false
+
+    - name: Cache macOS ImageMagick
+      id: magick
+      uses: actions/cache@v4
+      with:
+        path: macosx
+        key: macos-15-x64-magick-${{ hashFiles('.github/scripts/build_macos_magick.sh') }}
+
+    - name: Build macOS ImageMagick
+      if: steps.magick.outputs.cache-hit != 'true'
+      run: bash .github/scripts/build_macos_magick.sh
+
+    - name: Check architecture, shared libraries and MVista thumbnails
+      run: |
+        lipo macosx/magick -verify_arch x86_64
+        otool -L macosx/magick | tee libraries.txt
+        # Users should not need Homebrew or files from the build directory.
+        awk 'NR > 1 && $1 !~ /^\/(usr\/lib|System\/Library)\// { exit 1 }' libraries.txt
+        macosx/magick -version
+        for ext in png jpg webp gif bmp; do
+          macosx/magick -size 800x400 xc:white "source.$ext"
+          macosx/magick "source.$ext[0]" -auto-orient -thumbnail '600x300>' -strip "thumb-$ext.png"
+          test "$(macosx/magick identify -format '%wx%h' "thumb-$ext.png")" = 600x300
+        done
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: macos-magick
+        path: macosx/
+        if-no-files-found: error
+        retention-days: 1
+
   release:
+    needs: macos-magick
     runs-on: ubuntu-latest
     steps:
     - name: Checkout code
@@ -129,26 +171,21 @@ jobs:
 
     - name: Copy documentation into submod package
       run: |
-        cp README.md README_EN.md LICENSE game/Submods/MAICA_ChatSubmod/
+        submod=game/Submods/MAICA_ChatSubmod
+        cp LICENSE "$submod/"
+        # These copies live under game/ and can outlast the extracted installer.
+        for readme in README.md README_EN.md; do
+          sed "s|(macosx_install/|($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/macosx_install/|g" "$readme" > "$submod/$readme"
+        done
+
+    - name: Stage macOS ImageMagick
+      uses: actions/download-artifact@v4
+      with:
+        name: macos-magick
+        path: game/Submods/MAICA_ChatSubmod/macosx
 
     - name: Create zip packages
-      run: |
-        version="${{ steps.get_version.outputs.version }}"
-        # zip 会保留文件模式; macOS 上 .command 需要可执行位才能双击运行
-        chmod +x mac_install.command
-        # 常规包: 不含 Contents/ (macOS 专用运行时补充)
-        zip -r "MAICA_ChatSubmod-${version}.zip" \
-          characters \
-          game \
-          lib
-        # mac 包: 额外携带 Contents/ (darwin-x86_64 的 Lib 补充) 与安装脚本
-        zip -r "MAICA_ChatSubmod-${version}-macosx.zip" \
-          characters \
-          game \
-          lib \
-          Contents \
-          mac_install.command \
-          mac_install.md
+      run: python .github/scripts/package_release.py "${{ steps.get_version.outputs.version }}"
 
     - name: Generate Release Notes
       id: generate_release_notes
@@ -166,7 +203,7 @@ jobs:
       with:
         name: release-files
         path: |
-          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip
+          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}-generic.zip
           MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}-macosx.zip
           release_notes.md
         retention-days: 30
@@ -178,8 +215,9 @@ jobs:
         tag_name: ${{ steps.get_version.outputs.version }}
         body_path: ${{ steps.generate_release_notes.outputs.RELEASE_NOTES_PATH }}
         files: |
-          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}.zip
+          MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}-generic.zip
           MAICA_ChatSubmod-${{ steps.get_version.outputs.version }}-macosx.zip
+        fail_on_unmatched_files: true
       env:
         GITHUB_TOKEN: ${{ github.token }}
 

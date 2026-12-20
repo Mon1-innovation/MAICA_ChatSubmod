@@ -5,8 +5,8 @@ init -1500 python:
     elif not config.language:
         config.language = "english"
 
-    maica_ver = '1.9.7'
-    maica_is_dev = False
+    maica_ver = '1.9.8'
+    maica_is_dev = True
     # 如果是开发版本:
     # - workflow不会自动发布release
     # - 对应migration总是会执行
@@ -160,16 +160,14 @@ init 5 python in maica:
     else:
         maica_instance.vista_manager.import_list(store.persistent._maica_visuals)
     maica_instance.vista_manager.android = store.renpy.android
-    import maica_vista_files_manager
-    if renpy.windows:
-        maica_instance.vista_manager.magick_path = os.path.normpath(os.path.join(renpy.config.basedir, "game", "Submods", "MAICA_ChatSubmod", "magick.exe"))
+    if renpy.android:
+        maica_instance.vista_manager.magick_path = getattr(store, "ANDROID_MAGICK_BINPATH", None)
+    elif renpy.windows:
+        maica_instance.vista_manager.magick_path = os.path.join(maica.basedir, "magick.exe")
     elif renpy.linux:
-        maica_instance.vista_manager.magick_path = os.path.normpath(os.path.join(renpy.config.basedir, "game", "Submods", "MAICA_ChatSubmod", "magick"))
-    elif renpy.android:
-        try:
-            maica_instance.vista_manager.magick_path = store.ANDROID_MAGICK_BINPATH
-        except:
-            pass
+        maica_instance.vista_manager.magick_path = os.path.join(maica.basedir, "magick")
+    elif renpy.macintosh:
+        maica_instance.vista_manager.magick_path = os.path.join(maica.basedir, "macosx", "magick")
 
     def sync_vista_files():
         store.persistent._maica_visuals = maica_instance.vista_manager.export_list()
