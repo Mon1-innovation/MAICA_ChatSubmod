@@ -134,17 +134,21 @@ jobs:
     - name: Create zip packages
       run: |
         version="${{ steps.get_version.outputs.version }}"
+        # zip 会保留文件模式; macOS 上 .command 需要可执行位才能双击运行
+        chmod +x mac_install.command
         # 常规包: 不含 Contents/ (macOS 专用运行时补充)
         zip -r "MAICA_ChatSubmod-${version}.zip" \
           characters \
           game \
           lib
-        # mac 包: 额外携带 Contents/ (darwin-x86_64 的 Lib 补充)
+        # mac 包: 额外携带 Contents/ (darwin-x86_64 的 Lib 补充) 与安装脚本
         zip -r "MAICA_ChatSubmod-${version}-macosx.zip" \
           characters \
           game \
           lib \
-          Contents
+          Contents \
+          mac_install.command \
+          mac_install.md
 
     - name: Generate Release Notes
       id: generate_release_notes
