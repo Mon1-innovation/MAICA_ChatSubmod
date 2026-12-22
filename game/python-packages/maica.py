@@ -64,6 +64,7 @@ def normalize_chat_params(params):
         normalized["mf_const_tools"] = 2
     if normalized.get("session_len_limit", 0) > MAX_SESSION_LEN_LIMIT:
         normalized["session_len_limit"] = MAX_SESSION_LEN_LIMIT
+    maica_v13_migration.normalize_session_round_limit(normalized)
     return normalized
 
 def seconds_to_hms(timestamp_ms):
@@ -320,6 +321,7 @@ class MaicaAi(ChatBotInterface):
         self.in_mas = True
         self.provider_manager = maica_provider_manager.MaicaProviderManager()
         self.max_history_token = 8192
+        self.max_history_rounds = maica_v13_migration.DEFAULT_SESSION_RNDS_LIMIT
         self._in_mspire = False
         self.mspire_use_cache = False
         self.mtrigger_manager = maica_mtrigger.MTriggerManager()
@@ -352,6 +354,7 @@ class MaicaAi(ChatBotInterface):
             "savefile_access": True,
             "seed": None,
             "session_len_limit": 8192,
+            "session_rnds_limit": self.max_history_rounds,
             "stream_output": True,
             "target_lang": "zh",
             "temperature": 0.22,
@@ -1714,6 +1717,7 @@ class MaicaAi(ChatBotInterface):
             "stream_output": self.stream_output,
             "target_lang": self.target_lang,
             "session_len_limit": self.max_history_token,
+            "session_rnds_limit": self.max_history_rounds,
             "tz": self.tz,
             "gen_quality_chk": self.gen_quality_chk,
         })

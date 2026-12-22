@@ -767,8 +767,8 @@ translate chinese strings:
     old "Each session stores and applies history context independently.\n* Set to 0 to disable context (single round conversation)"
     new "每个session独立保存和应用对话记录.\n* 设为0以不记录和不使用对话记录(单轮对话)"
     # game/Submods/MAICA_ChatSubmod/header.rpy:1514
-    old "Max length each session will preserve, in range of 512-28672.\n* Every 3 ASCII characters occupy one space\n* MAICA crops the former part of context on exceeding to no more than 2/3 left\n* Too high or too low value can cause performance and generation quality issues"
-    new "会话保留的最大长度. 范围512-28672.\n* 按字符数计算. 每3个ASCII字符只占用一个字符长度\n* 字符数超过限制后, MAICA会裁剪其中较早的部分, 直至少于限制的 2/3\n* 过大或过小的值可能导致表现和性能问题"
+    old "Max length each session will preserve, in range of 512-28672.\n* Counts actual token or 3 bytes / token according to backend setup\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues"
+    new "会话保留的最大长度. 范围512-28672.\n* 根据后端实例配置, 按 3 bytes / token 或实际token计算\n* 长度达到限制后, MAICA会裁剪其中较早的部分, 直至少于限制的 2/3\n* 过大或过小的值可能导致表现和性能问题"
 # TODO: Translation updated at 2025-09-23 23:29
 
 translate chinese strings:
@@ -1123,6 +1123,18 @@ translate chinese strings:
 
     old "Reset chat session length"
     new "重置会话长度"
+
+    old "Max rounds each session will preserve, in range of 10-60.\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues"
+    new "会话保留的最大轮数. 范围10-60.\n* 长度达到限制后, MAICA会裁剪其中较早的部分, 直至少于限制的 2/3\n* 过大或过小的值可能导致表现和性能问题"
+
+    old "Chat session round limit"
+    new "会话轮数上限"
+
+    old "Reset chat session round limit"
+    new "重置会话轮数上限"
+
+    old "Disable round limit"
+    new "禁用轮数限制"
 
     old "Write Event information to the log"
     new "输出Event信息到日志"

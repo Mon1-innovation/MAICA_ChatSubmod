@@ -32,7 +32,7 @@ RENAMES = {
     "sf_extraction": "savefile_access",
     "max_length": "session_len_limit",
 }
-PERSISTENT_SETTINGS = tuple(sorted(set(RENAMES.values())))
+PERSISTENT_SETTINGS = tuple(sorted(set(RENAMES.values()) | {"session_rnds_limit"}))
 RETIRED_PERSISTENT_SETTINGS = {"ic_prep", "twk_super"}
 ADVANCED_SETTING_KEYS = (
     "max_tokens",
@@ -1378,6 +1378,23 @@ def test_c_session_limit_translation_matches_the_current_source_range():
     translation = source("game/Submods/MAICA_ChatSubmod/tl/header.rpy")
     assert re.search(r'^\s*old\s+"Max length each session will preserve, in range of 512-28672\.', translation, re.M)
     assert re.search(r'^\s*new\s+"会话保留的最大长度\. 范围512-28672\.', translation, re.M)
+
+
+def test_c_session_round_limit_keeps_disable_outside_the_slider_range():
+    header = source("game/Submods/MAICA_ChatSubmod/header.rpy")
+    screen = named_screen(header, "maica_setting")
+    enabled = conditional_body(screen, r'persistent\.maica_setting_dict\["session_rnds_limit"\] != -1')
+    assert re.search(r'use prog_bar\(.*"session_rnds_limit", 10, 60\)', enabled)
+    assert 'SetDict(persistent.maica_setting_dict, "session_rnds_limit", -1)' in screen
+    assert 'SetDict(persistent.maica_setting_dict, "session_rnds_limit", mdef_setting["session_rnds_limit"])' in screen
+
+
+def test_c_session_round_limit_can_be_applied_and_discarded():
+    header = source("game/Submods/MAICA_ChatSubmod/header.rpy")
+    setting = 'persistent.maica_setting_dict["session_rnds_limit"]'
+    runtime = "store.maica.maica_instance.max_history_rounds"
+    assert f"{runtime} = {setting}" in function_body(header, "maica_apply_setting")
+    assert f"{setting} = {runtime}" in function_body(header, "maica_discard_setting")
 
 
 @pytest.mark.parametrize("relative", ("game/python-packages/maica.py", "game/python-packages/maica_tasker_sub_sessionsender.py"))

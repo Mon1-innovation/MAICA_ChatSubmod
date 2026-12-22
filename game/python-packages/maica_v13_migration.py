@@ -68,6 +68,8 @@ TRISTATE_DEFAULTS = {
     "memory_concl_arc": 1,
 }
 
+DEFAULT_SESSION_RNDS_LIMIT = 24
+
 MSPIRE_SEARCH_TYPE_MIGRATIONS = {
     "percise_page": "precise_page",
     "in_percise_category": "in_precise_category",
@@ -140,6 +142,16 @@ def normalize_tristate_values(values, warning_callback=None, fill_missing=True):
     return values
 
 
+def normalize_session_round_limit(values):
+    if "session_rnds_limit" not in values:
+        return
+    limit = values["session_rnds_limit"]
+    if isinstance(limit, bool) or not isinstance(limit, INTEGER_TYPES):
+        values["session_rnds_limit"] = DEFAULT_SESSION_RNDS_LIMIT
+    elif limit != -1:
+        values["session_rnds_limit"] = max(10, min(limit, 60))
+
+
 def migrate_mspire_13004_search_type(values):
     """Preserve pre-1.3.004 MSpire behavior across the backend algorithm change."""
     if not isinstance(values, dict):
@@ -181,6 +193,7 @@ def migrate_setting_values(
         and session_len_limit > 28672
     ):
         values["session_len_limit"] = 28672
+    normalize_session_round_limit(values)
 
     return values
 

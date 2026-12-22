@@ -236,6 +236,7 @@ init 10 python:
         "log_conlevel":logging.INFO,
         "provider_id":1 if renpy.windows else 2,
         "session_len_limit":8192,
+        "session_rnds_limit":maica_v13_migration.DEFAULT_SESSION_RNDS_LIMIT,
         "status_update_time":1,
         "strict_mode": False,
         "show_console_when_reply": False,
@@ -750,6 +751,7 @@ init 10 python:
     def run_migrations():
         if persistent.maica_setting_dict["mspire_interval"] <= 10:
             persistent.maica_setting_dict["mspire_interval"] = 10
+        maica_v13_migration.normalize_session_round_limit(persistent.maica_setting_dict)
 
     def maica_apply_setting(ininit=False):
         import copy
@@ -792,6 +794,7 @@ init 10 python:
         store.maica.maica_instance.mspire_session = persistent.maica_setting_dict["mspire_session"]
         store.maica.maica_instance.provider_id = persistent.maica_setting_dict["provider_id"]
         store.maica.maica_instance.max_history_token = min(persistent.maica_setting_dict["session_len_limit"], 28672)
+        store.maica.maica_instance.max_history_rounds = persistent.maica_setting_dict["session_rnds_limit"]
         store.maica.maica_instance.tz = persistent.maica_setting_dict["tz"]
         store.maica.maica_instance.gen_quality_chk = persistent.maica_setting_dict["gen_quality_chk"]
         store.maica.maica_instance.input_lang_detect = persistent.maica_setting_dict["input_lang_detect"]
@@ -830,6 +833,7 @@ init 10 python:
         persistent.maica_setting_dict["mspire_session"] = store.maica.maica_instance.mspire_session
         persistent.maica_setting_dict["provider_id"] = store.maica.maica_instance.provider_manager._provider_id
         persistent.maica_setting_dict["session_len_limit"] = min(store.maica.maica_instance.max_history_token, 28672)
+        persistent.maica_setting_dict["session_rnds_limit"] = store.maica.maica_instance.max_history_rounds
         persistent.maica_setting_dict["tz"] = store.maica.maica_instance.tz
         persistent.maica_setting_dict["gen_quality_chk"] = store.maica.maica_instance.gen_quality_chk
         persistent.maica_setting_dict["input_lang_detect"] = store.maica.maica_instance.input_lang_detect
@@ -1564,10 +1568,28 @@ screen maica_setting():
             use num_bar(_("Current chat session"), 200 if config.language == "chinese" else 350, tooltip_chat_session, "chat_session", 0, 9)
 
 
-            $ tooltip_session_length = _("Max length each session will preserve, in range of 512-28672.\n* Every 3 ASCII characters occupy one space\n* MAICA crops the former part of context on exceeding to no more than 2/3 left\n* Too high or too low value can cause performance and generation quality issues")
+            $ tooltip_session_length = _("Max length each session will preserve, in range of 512-28672.\n* Counts actual token or 3 bytes / token according to backend setup\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues")
             use prog_bar(_("Chat session length"), 400 if config.language == "chinese" else 450, tooltip_session_length, "session_len_limit", 512, 28672)
             textbutton _("Reset chat session length"):
                 action SetDict(persistent.maica_setting_dict, "session_len_limit", 8192)
+
+            $ tooltip_session_rounds = _("Max rounds each session will preserve, in range of 10-60.\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues")
+            $ session_rounds_label = _("Chat session round limit")
+            if persistent.maica_setting_dict["session_rnds_limit"] != -1:
+                use prog_bar(session_rounds_label, 400 if config.language == "chinese" else 450, tooltip_session_rounds, "session_rnds_limit", 10, 60)
+            else:
+                text (renpy.substitute(session_rounds_label) + ": " + renpy.substitute(_("Disabled")))
+            hbox:
+                spacing 20
+                textbutton _("Reset chat session round limit"):
+                    action SetDict(persistent.maica_setting_dict, "session_rnds_limit", mdef_setting["session_rnds_limit"])
+                    hovered SetField(_tooltip, "value", tooltip_session_rounds)
+                    unhovered SetField(_tooltip, "value", _tooltip.default)
+                if persistent.maica_setting_dict["session_rnds_limit"] != -1:
+                    textbutton _("Disable round limit"):
+                        action SetDict(persistent.maica_setting_dict, "session_rnds_limit", -1)
+                        hovered SetField(_tooltip, "value", tooltip_session_rounds)
+                        unhovered SetField(_tooltip, "value", _tooltip.default)
 
             hbox:
                 style_prefix "maica_check"

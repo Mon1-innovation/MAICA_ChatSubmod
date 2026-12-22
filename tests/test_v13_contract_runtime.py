@@ -2948,6 +2948,36 @@ def test_setting_payload_does_not_inject_advanced_defaults(
     assert set(params).isdisjoint(maica_v13_migration.ADVANCED_SETTING_KEYS)
 
 
+def test_session_round_limit_is_independent_of_length_and_advanced_settings(
+    isolated_maica_ai_globals,
+):
+    ai = maica.MaicaAi("account", "password")
+    assert ai.default_setting["session_rnds_limit"] == 24
+    assert ai.build_setting_config()["chat_params"]["session_rnds_limit"] == 24
+
+    ai.max_history_token = 4096
+    ai.modelconfig = {"session_rnds_limit": 30}
+    for limit in (10, 37, 60, -1):
+        ai.max_history_rounds = limit
+        params = ai.build_setting_config()["chat_params"]
+        assert params["session_rnds_limit"] == limit
+        assert params["session_len_limit"] == 4096
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(-1, -1), (0, 10), (9, 10), (61, 60), (True, 24), (10.5, 24), (None, 24)],
+)
+def test_session_round_limit_normalizes_persisted_and_outbound_values(value, expected):
+    settings = {"session_rnds_limit": value}
+    params = maica.normalize_chat_params(settings)
+    assert params["session_rnds_limit"] == expected
+    assert type(params["session_rnds_limit"]) is int
+
+    maica_v13_migration.migrate_setting_values(settings, fill_missing_tristates=False)
+    assert settings == {"session_rnds_limit": expected}
+
+
 def test_manual_maica_example_has_no_retired_cookie_or_strict_owner():
     source = (PACKAGE_ROOT / "test_maica.py").read_text(encoding="utf-8")
     assert "enable_strict_mode" not in source
