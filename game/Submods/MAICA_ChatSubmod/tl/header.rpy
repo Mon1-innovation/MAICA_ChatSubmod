@@ -420,8 +420,8 @@ translate chinese strings:
     old "Current user: [store.maica.maica_instance.user_acc]"
     new "当前用户: [store.maica.maica_instance.user_acc]"
     # game/Submods/MAICA_ChatSubmod/header.rpy:840
-    old "Chat session length: "
-    new "会话长度: "
+    old "Chat session length limit: "
+    new "会话长度限制: "
     # game/Submods/MAICA_ChatSubmod/header.rpy:845
     old "This setting is intended to reduce performance issue when history goes too long. Choose a reasonable value or model coherence may be impacted."
     new "此参数意在缓解对话历史累积导致的响应速度过慢问题. 请避免将其设置得过小, 否则可能影响模型的正常语言能力."
@@ -825,8 +825,8 @@ translate chinese strings:
     old "Current chat session"
     new "当前会话"
     # game/Submods/MAICA_ChatSubmod/header.rpy:796
-    old "Chat session length"
-    new "会话长度"
+    old "Chat session length limit"
+    new "会话长度限制"
     # game/Submods/MAICA_ChatSubmod/header.rpy:807
     old "User-provided implementations, handled and sent to core model by MFocus.\n* May need a restart for changes to take effect"
     new "由你补充的设定信息, 由MFocus检索并呈递到核心模型.\n* 需要重新上传存档生效"
@@ -1121,8 +1121,8 @@ translate chinese strings:
     old "MAICA: Identical content already exists"
     new "MAICA: 已存在相同内容"
 
-    old "Reset chat session length"
-    new "重置会话长度"
+    old "Reset chat session length limit"
+    new "重置会话长度限制"
 
     old "Max rounds each session will preserve, in range of 10-60.\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues"
     new "会话保留的最大轮数. 范围10-60.\n* 长度达到限制后, MAICA会裁剪其中较早的部分, 直至少于限制的 2/3\n* 过大或过小的值可能导致表现和性能问题"

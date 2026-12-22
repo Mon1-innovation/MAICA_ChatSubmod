@@ -1569,8 +1569,8 @@ screen maica_setting():
 
 
             $ tooltip_session_length = _("Max length each session will preserve, in range of 512-28672.\n* Counts actual token or 3 bytes / token according to backend setup\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues")
-            use prog_bar(_("Chat session length"), 400 if config.language == "chinese" else 450, tooltip_session_length, "session_len_limit", 512, 28672)
-            textbutton _("Reset chat session length"):
+            use prog_bar(_("Chat session length limit"), 400 if config.language == "chinese" else 450, tooltip_session_length, "session_len_limit", 512, 28672)
+            textbutton _("Reset chat session length limit"):
                 action SetDict(persistent.maica_setting_dict, "session_len_limit", 8192)
 
             $ tooltip_session_rounds = _("Max rounds each session will preserve, in range of 10-60.\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues")
