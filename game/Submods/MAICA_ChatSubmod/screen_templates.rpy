@@ -179,9 +179,9 @@ init -1:
             if not istime:
                 minutes = ""
             elif istime == "m":
-                minutes = _("minutes")
+                minutes = renpy.substitute(_("minutes"))
             else:
-                minutes = _("seconds")
+                minutes = renpy.substitute(_("seconds"))
 
             str_var = '_' + var
             if str_var not in s_dict:
@@ -217,7 +217,7 @@ init -1:
 
         style_prefix "confirm"
 
-        use maica_setter_small_frame(title=_("Enter {} ({}-{}{}):".format(expl, min, max, minutes)), ok_action=Function(apply_var, var, min, max, isfloat, s_dict), cancel_action=Hide("maica_common_setter")):
+        use maica_setter_small_frame(title=renpy.substitute(_("Enter {} ({}-{}{}):")).format(expl, min, max, minutes), ok_action=Function(apply_var, var, min, max, isfloat, s_dict), cancel_action=Hide("maica_common_setter")):
             hbox:
                 input:
                     default str(s_dict[str_var])
