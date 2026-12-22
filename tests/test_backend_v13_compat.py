@@ -593,7 +593,7 @@ def assert_key_default(text, key, value_pattern):
 
 
 def assert_key_control(text, key, upper):
-    range_control = re.search(r"use\s+num_bar\s*\(\s*['\"]{}['\"][^\n]*".format(key), text)
+    range_control = re.search(r"use\s+maica_chat_num_bar\s*\(\s*['\"]{}['\"][^\n]*".format(key), text)
     assert range_control, "no numeric UI control found for {}".format(key)
     assert re.search(
         r"\b0\s*,\s*{}\b|(?:max|upper|maximum)\s*=\s*{}\b".format(upper, upper),
@@ -1384,7 +1384,7 @@ def test_c_session_round_limit_keeps_disable_outside_the_slider_range():
     header = source("game/Submods/MAICA_ChatSubmod/header.rpy")
     screen = named_screen(header, "maica_setting")
     enabled = conditional_body(screen, r'persistent\.maica_setting_dict\["session_rnds_limit"\] != -1')
-    assert re.search(r'use prog_bar\(.*"session_rnds_limit", 10, 60\)', enabled)
+    assert re.search(r'use maica_chat_prog_bar\(.*"session_rnds_limit", 10, 60\)', enabled)
     assert 'SetDict(persistent.maica_setting_dict, "session_rnds_limit", -1)' in screen
     assert 'SetDict(persistent.maica_setting_dict, "session_rnds_limit", mdef_setting["session_rnds_limit"])' in screen
 

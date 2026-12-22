@@ -1565,18 +1565,18 @@ screen maica_setting():
                         color "#FF0000"
             else:
                 $ tooltip_chat_session = _("Each session stores and applies history context independently.\n* Set to 0 to disable context (single round conversation)")
-            use num_bar(_("Current chat session"), 200 if config.language == "chinese" else 350, tooltip_chat_session, "chat_session", 0, 9)
+            use maica_chat_num_bar(_("Current chat session"), 200 if config.language == "chinese" else 350, tooltip_chat_session, "chat_session", 0, 9)
 
 
             $ tooltip_session_length = _("Max length each session will preserve, in range of 512-28672.\n* Counts actual token or 3 bytes / token according to backend setup\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues")
-            use prog_bar(_("Chat session length limit"), 400 if config.language == "chinese" else 450, tooltip_session_length, "session_len_limit", 512, 28672)
+            use maica_chat_prog_bar(_("Chat session length limit"), 400 if config.language == "chinese" else 450, tooltip_session_length, "session_len_limit", 512, 28672)
             textbutton _("Reset chat session length limit"):
                 action SetDict(persistent.maica_setting_dict, "session_len_limit", 8192)
 
             $ tooltip_session_rounds = _("Max rounds each session will preserve, in range of 10-60.\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues")
             $ session_rounds_label = _("Chat session round limit")
             if persistent.maica_setting_dict["session_rnds_limit"] != -1:
-                use prog_bar(session_rounds_label, 400 if config.language == "chinese" else 450, tooltip_session_rounds, "session_rnds_limit", 10, 60)
+                use maica_chat_prog_bar(session_rounds_label, 400 if config.language == "chinese" else 450, tooltip_session_rounds, "session_rnds_limit", 10, 60)
             else:
                 text (renpy.substitute(session_rounds_label) + ": " + renpy.substitute(_("Disabled")))
             hbox:
@@ -1664,7 +1664,7 @@ screen maica_setting():
 
 
                     $ tooltip_ms_time = _("Minimal interval of MSpire conversations")
-                    use prog_bar(_("MSpire minimal interval"), 250 if config.language == "chinese" else 400, tooltip_ms_time, "mspire_interval", 10, 180, "m")
+                    use maica_chat_prog_bar(_("MSpire minimal interval"), 250 if config.language == "chinese" else 400, tooltip_ms_time, "mspire_interval", 10, 180, "m")
 
                     hbox:
                         style_prefix "maica_check"
@@ -1698,7 +1698,7 @@ screen maica_setting():
                                 color "#FF0000"
                     else:
                         $ tooltip_ms_session = _("Session MSpire uses.\n* Set to 0 to disable context (single round conversation)\n* MSpire will offer choice to continue if not 0\n! This session resets before MSpire generation every time")
-                    use num_bar(_("MSpire session"), 200 if config.language == "chinese" else 350, tooltip_ms_session, "mspire_session", 0, 9)
+                    use maica_chat_num_bar(_("MSpire session"), 200 if config.language == "chinese" else 350, tooltip_ms_session, "mspire_session", 0, 9)
 
             hbox:
                 style_prefix "maica_check"
@@ -1739,7 +1739,7 @@ screen maica_setting():
                             unhovered SetField(_tooltip, "value", _tooltip.default)
 
                     $ tooltip_mp_time = _("Minimal interval of MPostal replies")
-                    use prog_bar(_("MPostal minimal interval"), 250 if config.language == "chinese" else 400, tooltip_mp_time, "mpostal_default_reply_time", 10, 720, "m")
+                    use maica_chat_prog_bar(_("MPostal minimal interval"), 250 if config.language == "chinese" else 400, tooltip_mp_time, "mpostal_default_reply_time", 10, 720, "m")
 
             hbox:
                 use divider(_("Interfaces and Log"))
@@ -1752,7 +1752,7 @@ screen maica_setting():
                     unhovered SetField(_tooltip, "value", _tooltip.default)
             hbox:
 
-                use prog_bar(expl=_("Status code update interval"), len=250 if config.language == "chinese" else 400, tooltip="The refreshing frequency of status code on Submod screen", var="status_update_time", min=1, max=60, istime="s")
+                use maica_chat_prog_bar(expl=_("Status code update interval"), len=250 if config.language == "chinese" else 400, tooltip="The refreshing frequency of status code on Submod screen", var="status_update_time", min=1, max=60, istime="s")
 
             hbox:
                 style_prefix "generic_fancy_check"

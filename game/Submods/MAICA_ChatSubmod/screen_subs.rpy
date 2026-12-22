@@ -226,7 +226,7 @@ screen maica_advance_setting():
                     unhovered SetField(_tooltip, "value", _tooltip.default)
 
                 if persistent.maica_advanced_setting_status.get("max_tokens", False):
-                    use prog_bar("max_tokens", 250, tooltip_max_tokens, "max_tokens", 1, 2048, sdict=sdict)
+                    use maica_chat_prog_bar("max_tokens", 250, tooltip_max_tokens, "max_tokens", 1, 2048, sdict=sdict)
 
             hbox:
                 $ tooltip_seed = _("Generation seed. Normally a minor and random factor")
@@ -236,7 +236,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_seed)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("seed", False):
-                    use num_bar("seed", 200, tooltip_seed, "seed", -2147483648, 2147483647, sdict=sdict)
+                    use maica_chat_num_bar("seed", 200, tooltip_seed, "seed", -2147483648, 2147483647, sdict=sdict)
 
             hbox:
                 $ tooltip_top_p = _("Token weight filter percentage. Seriously do not touch this")
@@ -247,7 +247,7 @@ screen maica_advance_setting():
                     unhovered SetField(_tooltip, "value", _tooltip.default)
 
                 if persistent.maica_advanced_setting_status.get("top_p", False):
-                    use prog_bar("top_p", 250, tooltip_top_p, "top_p", 0.1, 1.0, sdict=sdict)
+                    use maica_chat_prog_bar("top_p", 250, tooltip_top_p, "top_p", 0.1, 1.0, sdict=sdict)
 
             hbox:
                 $ tooltip_temperature = _("The randomness tokens are chosen. Higher this value, larger the offset between model performance and generally best performance")
@@ -257,7 +257,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_temperature)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("temperature", False):
-                    use prog_bar("temperature", 250, tooltip_temperature, "temperature", 0.0, 1.0, sdict=sdict)
+                    use maica_chat_prog_bar("temperature", 250, tooltip_temperature, "temperature", 0.0, 1.0, sdict=sdict)
 
             hbox:
                 $ tooltip_frequency_penalty = _("Token frequency penalty. Higher this value, less likely repeatedly appeared tokens continue appearing, usually resulting in shorter and more expanding generation")
@@ -267,7 +267,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_frequency_penalty)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("frequency_penalty", False):
-                    use prog_bar("frequency_penalty", 250, tooltip_frequency_penalty, "frequency_penalty", 0.0, 1.0, sdict=sdict)
+                    use maica_chat_prog_bar("frequency_penalty", 250, tooltip_frequency_penalty, "frequency_penalty", 0.0, 1.0, sdict=sdict)
 
             hbox:
                 $ tooltip_presence_penalty = _("Token presence penalty. Higher this value, less likely appeared tokens appear again, usually resulting in more jumping generation")
@@ -277,7 +277,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_presence_penalty)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("presence_penalty", False):
-                    use prog_bar("presence_penalty", 250, tooltip_presence_penalty, "presence_penalty", 0.0, 1.0, sdict=sdict)
+                    use maica_chat_prog_bar("presence_penalty", 250, tooltip_presence_penalty, "presence_penalty", 0.0, 1.0, sdict=sdict)
 
             use divider_small(_("Advanced settings"))
 
@@ -330,7 +330,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_mf_sf_access_impl)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("mf_sf_access_impl", False):
-                    use num_bar("mf_sf_access_impl", 200, tooltip_mf_sf_access_impl, "mf_sf_access_impl", 0, 2, sdict=sdict)
+                    use maica_chat_num_bar("mf_sf_access_impl", 200, tooltip_mf_sf_access_impl, "mf_sf_access_impl", 0, 2, sdict=sdict)
 
             hbox:
                 $ tooltip_const_sfa = _("Experimental: provide extracted information even when MFocus does not call savefile access.\n* 0: (Traditional) MFocus tool only\n* 1: Pre-retrieval + tool\n* 2: Pre-retrieval only\n+ Significantly increases interventionality of savefile data\n- Can introduce distractions and demands core model's distraction resistance\n- Just wasting time in more than half cases")
@@ -340,7 +340,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_const_sfa)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("mf_const_sf_access", False):
-                    use num_bar("mf_const_sf_access", 200, tooltip_const_sfa, "mf_const_sf_access", 0, 2, sdict=sdict)
+                    use maica_chat_num_bar("mf_const_sf_access", 200, tooltip_const_sfa, "mf_const_sf_access", 0, 2, sdict=sdict)
 
             hbox:
                 $ tooltip_const_tools = _("Provide some tool results even when MFocus does not call a tool.\n* 0: Disabled\n* 1: Provide the current time and holidays\n* 2: Also provide the current date and attempt to provide local weather\n+ Mitigates hallucinations caused by missing information and enables more flexible, considerate responses\n- May cause distraction and confusion")
@@ -350,7 +350,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_const_tools)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("mf_const_tools", False):
-                    use num_bar("mf_const_tools", 200, tooltip_const_tools, "mf_const_tools", 0, 2, sdict=sdict)
+                    use maica_chat_num_bar("mf_const_tools", 200, tooltip_const_tools, "mf_const_tools", 0, 2, sdict=sdict)
 
             hbox:
                 spacing 5
@@ -381,7 +381,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_memory_concl_arc)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("memory_concl_arc", False):
-                    use num_bar("memory_concl_arc", 200, tooltip_memory_concl_arc, "memory_concl_arc", 0, 2, sdict=sdict)
+                    use maica_chat_num_bar("memory_concl_arc", 200, tooltip_memory_concl_arc, "memory_concl_arc", 0, 2, sdict=sdict)
 
             hbox:
                 spacing 5
@@ -402,7 +402,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_mf_context_rnds)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("mf_context_rnds", False):
-                    use num_bar("mf_context_rnds", 200, tooltip_mf_context_rnds, "mf_context_rnds", 0, 5, sdict=sdict)
+                    use maica_chat_num_bar("mf_context_rnds", 200, tooltip_mf_context_rnds, "mf_context_rnds", 0, 5, sdict=sdict)
 
             hbox:
                 $ tooltip_mt_context_rnds = _("Provide history context for MTrigger, in range of 0-5 rounds.\n+ Improves MTrigger's understanding to serial conversation\n- Risk of breaking MTrigger reply pattern")
@@ -412,7 +412,7 @@ screen maica_advance_setting():
                     hovered SetField(_tooltip, "value", tooltip_mt_context_rnds)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
                 if persistent.maica_advanced_setting_status.get("mt_context_rnds", False):
-                    use num_bar("mt_context_rnds", 200, tooltip_mt_context_rnds, "mt_context_rnds", 0, 5, sdict=sdict)
+                    use maica_chat_num_bar("mt_context_rnds", 200, tooltip_mt_context_rnds, "mt_context_rnds", 0, 5, sdict=sdict)
 
             hbox:
                 spacing 5
@@ -522,7 +522,7 @@ screen maica_select_preset(preset_type):
     $ preset_title = _("Behavior preset") if preset_type == "behavior" else _("Hyperparameter preset")
     $ _tooltip = store._tooltip
 
-    use maica_setter_small_frame(title=preset_title, ok_action=Hide("maica_select_preset")):
+    use maica_chat_setter_small_frame(title=preset_title, ok_action=Hide("maica_select_preset")):
         style_prefix "generic_fancy_check"
         for preset in presets:
             hbox:
@@ -610,7 +610,7 @@ screen maica_login_input(message, returnto, ok_action = Hide("maica_login_input"
     modal True
     zorder 92
 
-    use maica_setter_small_frame(message, ok_action):
+    use maica_chat_setter_small_frame(message, ok_action):
         input default "" value VariableInputValue(returnto) length 64
 
 screen maica_addition_input(addition="", edittarget=None):
@@ -1255,7 +1255,7 @@ screen maica_select_console_font():
     modal True
     zorder 92
 
-    use maica_setter_small_frame(ok_action=Hide("maica_select_console_font")):
+    use maica_chat_setter_small_frame(ok_action=Hide("maica_select_console_font")):
         style_prefix "generic_fancy_check"
         hbox:
             textbutton _("SarasaMonoTC | monospaced"):
@@ -1278,7 +1278,7 @@ screen maica_select_log_level(log = "log_level"):
             (logging.CRITICAL, _("CRITICAL"))
         ]
 
-    use maica_setter_small_frame(ok_action=Hide("maica_select_log_level")):
+    use maica_chat_setter_small_frame(ok_action=Hide("maica_select_log_level")):
         style_prefix "generic_fancy_check"
         for level, name in log_levels:
             hbox:
@@ -1335,7 +1335,7 @@ screen maica_input_lang_warning():
     modal True
     zorder 99
 
-    use maica_setter_small_frame(title=_("Input language warning"), ok_action=Hide("maica_input_lang_warning")):
+    use maica_chat_setter_small_frame(title=_("Input language warning"), ok_action=Hide("maica_input_lang_warning")):
         $ current_lang = store.maica.maica_instance.target_lang
         hbox:
             text _("Your input language seemingly differs from target language."):

@@ -104,7 +104,8 @@ init -1:
                 hovered SetField(_tooltip, "value", tooltip)
                 unhovered SetField(_tooltip, "value", _tooltip.default)
 
-    screen prog_bar(expl, len, tooltip, var, min, max, istime=False, sdict="maica_setting_dict"):
+    # Ren'Py registers screen names globally, even across submods.
+    screen maica_chat_prog_bar(expl, len, tooltip, var, min, max, istime=False, sdict="maica_setting_dict"):
         $ _tooltip = store._tooltip
         $ expl = renpy.substitute(expl)
         python:
@@ -127,7 +128,7 @@ init -1:
                 hbox:
                     style_prefix "maica_check"
                     textbutton "{}: ".format(expl):
-                        action Show("maica_common_setter", expl=expl, var=var, min=min, max=max, sdict=sdict)
+                        action Show("maica_chat_setter", expl=expl, var=var, min=min, max=max, istime=istime, sdict=sdict)
                         hovered SetField(_tooltip, "value", tooltip)
                         unhovered SetField(_tooltip, "value", _tooltip.default)
 
@@ -147,13 +148,13 @@ init -1:
                     textbutton disp_v:
                         xalign 1.0
                         xoffset 10
-                        action Show("maica_common_setter", expl=expl, var=var, min=min, max=max, istime=istime, sdict=sdict)
+                        action Show("maica_chat_setter", expl=expl, var=var, min=min, max=max, istime=istime, sdict=sdict)
                         hovered SetField(_tooltip, "value", tooltip)
                         unhovered SetField(_tooltip, "value", _tooltip.default)
 
             use add_button(tooltip, var, min, max, sdict)
 
-    screen num_bar(expl, len, tooltip, var, min, max, sdict="maica_setting_dict"):
+    screen maica_chat_num_bar(expl, len, tooltip, var, min, max, sdict="maica_setting_dict"):
         $ _tooltip = store._tooltip
         $ expl = renpy.substitute(expl)
         python:
@@ -166,22 +167,22 @@ init -1:
                 style_prefix "maica_check"
                 textbutton (expl + ": " + str(s_dict[var])):
                     xalign 0.5
-                    action Show("maica_common_setter", expl=expl, var=var, min=min, max=max, sdict=sdict)
+                    action Show("maica_chat_setter", expl=expl, var=var, min=min, max=max, sdict=sdict)
                     hovered SetField(_tooltip, "value", tooltip)
                     unhovered SetField(_tooltip, "value", _tooltip.default)
 
             use add_button(tooltip, var, min, max, sdict)
 
-    screen maica_common_setter(expl, var, min, max, istime=False, sdict="maica_setting_dict"):
+    screen maica_chat_setter(expl, var, min, max, istime=False, sdict="maica_setting_dict"):
         $ _tooltip = store._tooltip
         python:
             s_dict = getattr(persistent, sdict)
             if not istime:
-                minutes = ""
+                unit = ""
             elif istime == "m":
-                minutes = renpy.substitute(_("minutes"))
+                unit = renpy.substitute(_("minutes"))
             else:
-                minutes = renpy.substitute(_("seconds"))
+                unit = renpy.substitute(_("seconds"))
 
             str_var = '_' + var
             if str_var not in s_dict:
@@ -193,7 +194,7 @@ init -1:
             def apply_var(var, min, max, isfloat, s_dict):
                 str_var = '_' + var
                 if s_dict[str_var] == "":
-                    renpy.hide_screen("maica_common_setter")
+                    renpy.hide_screen("maica_chat_setter")
                     return
                 try:
                     if isfloat:
@@ -205,9 +206,9 @@ init -1:
                         raise Exception("Value out of bound")
 
                     s_dict[var] = value_var
-                    renpy.hide_screen("maica_common_setter")
+                    renpy.hide_screen("maica_chat_setter")
                 except Exception:
-                    renpy.show_screen("maica_common_warn")
+                    renpy.show_screen("maica_chat_setter_warn")
                 finally:
 
                     del s_dict[str_var]
@@ -217,7 +218,8 @@ init -1:
 
         style_prefix "confirm"
 
-        use maica_setter_small_frame(title=renpy.substitute(_("Enter {} ({}-{}{}):")).format(expl, min, max, minutes), ok_action=Function(apply_var, var, min, max, isfloat, s_dict), cancel_action=Hide("maica_common_setter")):
+        $ setter_title = renpy.substitute(_("Enter {} ({}-{}{}):")).format(expl, min, max, unit)
+        use maica_chat_setter_small_frame(title=setter_title, ok_action=Function(apply_var, var, min, max, isfloat, s_dict), cancel_action=Hide("maica_chat_setter")):
             hbox:
                 input:
                     default str(s_dict[str_var])
@@ -225,14 +227,14 @@ init -1:
                     length 9
                     allow ("0123456789" + "." if isfloat else "")
 
-    screen maica_common_warn(text=_("Please input a valid value!")):
+    screen maica_chat_setter_warn(text=_("Please input a valid value!")):
 
         modal True
         zorder 100
 
-        use maica_setter_xsmall_frame(text, Hide("maica_common_warn"))
+        use maica_chat_setter_xsmall_frame(text, Hide("maica_chat_setter_warn"))
 
-    screen maica_setter_xsmall_frame(title=None, ok_action=None, cancel_action=None):
+    screen maica_chat_setter_xsmall_frame(title=None, ok_action=None, cancel_action=None):
         frame:
             style_prefix "confirm"
             xalign 0.5
@@ -255,7 +257,7 @@ init -1:
                     if cancel_action:
                         textbutton _("Cancel{#maica_host_cancel}") action cancel_action
 
-    screen maica_setter_small_frame(title=None, ok_action=None, cancel_action=None):
+    screen maica_chat_setter_small_frame(title=None, ok_action=None, cancel_action=None):
         frame:
             style_prefix "confirm"
             xalign 0.5

@@ -92,6 +92,22 @@ def test_chinese_string_pairs_preserve_interpolation_tokens():
     assert not mismatches, "translation interpolation mismatches:\n{}".format("\n".join(mismatches))
 
 
+def test_numeric_prompts_use_chat_screens_even_with_mtts_installed():
+    template = read(SUBMOD / "screen_templates.rpy")
+    settings = read(SUBMOD / "header.rpy") + read(SUBMOD / "screen_subs.rpy")
+    # MTTS 1.3.0 also registers the original screen names at init -1.
+    assert not re.search(r"\b(?:prog_bar|num_bar|maica_common_setter)\b", template + settings)
+    for control in ("maica_chat_prog_bar", "maica_chat_num_bar"):
+        assert "use " + control + "(" in settings
+        body = template.split("screen " + control + "(", 1)[1].split("\n    screen ", 1)[0]
+        assert 'Show("maica_chat_setter"' in body
+
+    assert "screen maica_chat_setter(" in template
+    assert 'renpy.substitute(_("Enter {} ({}-{}{}):")).format(' in template
+    for unit in ("minutes", "seconds"):
+        assert 'renpy.substitute(_("{}"))'.format(unit) in template
+
+
 def test_default_localized_literals_and_dialogue_are_not_chinese():
     matches = []
     for path in rpy_files(SUBMOD):
