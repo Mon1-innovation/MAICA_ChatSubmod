@@ -2256,6 +2256,63 @@ def test_maica_registers_current_websocket_status_contracts(isolated_maica_ai_gl
     ]
 
 
+def test_history_trim_does_not_fail_current_or_next_chat(
+    isolated_maica_ai_globals, monkeypatch
+):
+    monkeypatch.setattr(
+        maica_tasker_sub_sessionsender.SessionSenderAndReceiver,
+        "multi_lock",
+        maica_tasker_sub_sessionsender.ChatLock(),
+    )
+    ai = maica.MaicaAi("account", "password")
+    manager = ai.task_manager
+    manager.ws_client = WsClientStub()
+    manager.ws_client.keep_running = True
+    ai._MaicaAi__accessable = True
+    ai.Loginer.success = True
+    ai.status = ai.MaicaAiStatus.CONNECTED
+    history = ai.HistoryStatus
+
+    def receive(status, code=200):
+        manager.create_event(_ws_event(manager, status, code=code, event_type="debug"))
+
+    try:
+        ai.chat("first")
+        receive("maica_history_sliced", 204)
+        receive("maica_chat_loop_finished")
+        assert ai.is_failed() is False
+        assert ai.is_in_exception() == []
+        assert history.status == history.MAICATASK_STATUS_READY
+        assert history.history_status == history.TOKEN_MAX_EXCEEDED
+
+        ai.chat("second")
+        assert ai.is_responding() is True
+        assert ai.is_failed() is False
+        receive("maica_history_slice_hint")
+        receive("maica_chat_loop_finished")
+        assert history.history_status == history.TOKEN_WARN_EXCEEDED
+        assert history.status == history.MAICATASK_STATUS_READY
+        assert ai.is_ready_to_input() is True
+        assert ai.is_failed() is False
+    finally:
+        ai.ChatProcessor.reset()
+
+
+def test_history_hint_preserves_task_errors_until_reset():
+    manager = maica_tasker.MaicaTaskManager()
+    history = maica_tasker_sub.HistoryStatusHandler(1, "history", manager)
+    history.status = history.MAICATASK_STATUS_ERROR
+    manager.create_event(
+        _ws_event(manager, "maica_history_slice_hint", code=200, event_type="debug")
+    )
+    assert manager.is_task_failed() == [history]
+
+    history.reset()
+    assert history.status == history.MAICATASK_STATUS_READY
+    assert history.history_status == history.TOKEN_NORMAL
+    assert manager.is_task_failed() == []
+
+
 def test_loop_warn_reset_releases_request_but_preserves_connection(
     isolated_maica_ai_globals, monkeypatch
 ):

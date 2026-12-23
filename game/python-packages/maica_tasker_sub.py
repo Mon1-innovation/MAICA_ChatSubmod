@@ -235,18 +235,10 @@ class MAICALoopWarnHandler(MaicaWSTask):
 
 class HistoryStatusHandler(MaicaWSTask):
     """
-    历史记录状态处理器。
-
-    监听历史记录切片相关的消息，跟踪token使用状态：
-    - TOKEN_NORMAL: 正常状态
-    - TOKEN_WARN_EXCEEDED: token超过24000
-    - TOKEN_MAX_EXCEEDED: token达到最大限制
-
-    Attributes:
-        status (int): 当前token状态
+    history_status 记录最近一次会话长度或轮数预警及裁剪结果。
+    继承的 status 由任务管理器用于判断任务是否失败。
     """
 
-    # Token状态常量
     TOKEN_NORMAL = 0
     TOKEN_WARN_EXCEEDED = 1
     TOKEN_MAX_EXCEEDED = 2
@@ -264,21 +256,17 @@ class HistoryStatusHandler(MaicaWSTask):
             task_type, name, manager=manager,
             except_ws_status=['maica_history_slice_hint', 'maica_history_sliced']
         )
-        self.status = self.TOKEN_NORMAL
+        self.history_status = self.TOKEN_NORMAL
 
     def on_received(self, event):
-        """
-        处理历史记录状态消息。
-
-        根据消息状态更新token状态。
-
-        Args:
-            event (MaicaTaskEvent): WebSocket事件对象
-        """
         if event.data.status == 'maica_history_slice_hint':
-            self.status = self.TOKEN_WARN_EXCEEDED
+            self.history_status = self.TOKEN_WARN_EXCEEDED
         elif event.data.status == 'maica_history_sliced':
-            self.status = self.TOKEN_MAX_EXCEEDED
+            self.history_status = self.TOKEN_MAX_EXCEEDED
+
+    def reset(self):
+        super(HistoryStatusHandler, self).reset()
+        self.history_status = self.TOKEN_NORMAL
 
 
 class MAICAUserDataHandler(MaicaWSTask):
