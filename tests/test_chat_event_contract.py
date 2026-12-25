@@ -1641,6 +1641,7 @@ def test_heaven_forest_animation_setting_controls_the_weather_mask():
     assert 'img_tag="hf_weather_fb"' in HEAVEN_FOREST_SOURCE
     assert '"hf_weather"\n            if persistent.maica_setting_dict.get(' in HEAVEN_FOREST_SOURCE
     assert '"use_anim_background", True)\n            else None' in HEAVEN_FOREST_SOURCE
+    assert "side_mask=True" not in HEAVEN_FOREST_SOURCE
 
 
 def test_skip_visual_forest_greetings_restore_the_full_startup_lifecycle():

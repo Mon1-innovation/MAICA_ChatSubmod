@@ -2,17 +2,14 @@
 image hf_weather = MASFallbackFilterDisplayable(
     day=Movie(
         channel="window_1",
-        play="mod_assets/location/heaven_forest/day.webm",
-        side_mask=True
+        play="mod_assets/location/heaven_forest/day.webm"
     ),
     sunset=Movie(
-        play="mod_assets/location/heaven_forest/ss.webm",
-        side_mask=True
+        play="mod_assets/location/heaven_forest/ss.webm"
     ),
     night=Movie(
         channel="window_2",
-        play="mod_assets/location/heaven_forest/night.webm",
-        side_mask=True
+        play="mod_assets/location/heaven_forest/night.webm"
     )
 )
 image hf_weather_fb = MASFallbackFilterDisplayable(
@@ -105,4 +102,3 @@ init -1 python:
         entry_pp=store.mas_background._def_background_entry,
         exit_pp=store.mas_background._def_background_exit,
     )
-
