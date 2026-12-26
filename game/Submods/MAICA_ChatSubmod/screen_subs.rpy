@@ -1147,11 +1147,11 @@ screen maica_support():
                     action OpenURL("https://forum.monika.love/iframe/redir_donation.php?lang=zh")
             else:
                 imagebutton:
-                    idle "mod_assets/maica_img/unifans.png"
-                    insensitive "mod_assets/maica_img/unifans.png"
-                    hover "mod_assets/maica_img/unifans.png"
-                    selected_idle "mod_assets/maica_img/unifans.png"
-                    selected_hover "mod_assets/maica_img/unifans.png"
+                    idle "mod_assets/maica_img/patreon.png"
+                    insensitive "mod_assets/maica_img/patreon.png"
+                    hover "mod_assets/maica_img/patreon.png"
+                    selected_idle "mod_assets/maica_img/patreon.png"
+                    selected_hover "mod_assets/maica_img/patreon.png"
                     action OpenURL("https://forum.monika.love/iframe/redir_donation.php?lang=en")
 
 screen maica_workload_stat_lite():
