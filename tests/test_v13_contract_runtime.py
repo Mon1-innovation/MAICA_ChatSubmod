@@ -3641,6 +3641,7 @@ def test_accessable_rechecks_sticky_disable_before_committing_success(
 ):
     ai = maica.MaicaAi("account", "password")
     ai.in_mas = False
+    ai.can_access_internet = lambda: True
     ai._MaicaAi__accessable = True
 
     class Provider:
@@ -3755,6 +3756,7 @@ def test_accessable_caches_one_version_probe_before_defaults(
         "content": {"fe_blessland_version": "1.8.0"},
     }
     calls = []
+    ai.can_access_internet = lambda: calls.append("network") or True
 
     def fake_get(url, **kwargs):
         calls.append(url)
@@ -3772,6 +3774,7 @@ def test_accessable_caches_one_version_probe_before_defaults(
     assert ai.accessable() is True
     assert ai.version_info is version_info
     assert calls == [
+        "network",
         "https://backend.test/api/accessibility",
         "https://backend.test/api/version",
         "https://backend.test/api/defaults",
@@ -3784,6 +3787,7 @@ def test_accessable_keeps_version_failure_separate_and_clears_stale_cache(
 ):
     ai = maica.MaicaAi("account", "password")
     ai.in_mas = False
+    ai.can_access_internet = lambda: True
 
     class Provider:
         def get_provider(self):
@@ -3898,11 +3902,11 @@ def test_provider_failure_classification_uses_verified_https_probes(
         "client_no_internet" if expected_status == 13417
         else "client_provider_unavailable"
     )
-    assert calls[0][0] == ai.provider_manager._provider_list
-    assert [url for url, _ in calls[1:]] == [
+    assert calls[-1][0] == ai.provider_manager._provider_list
+    assert [url for url, _ in calls[:-1]] == [
         "https://www.baidu.com", "https://www.google.com"
     ][:expected_probe_count]
-    for _, kwargs in calls[1:]:
+    for _, kwargs in calls[:-1]:
         assert kwargs == {
             "timeout": (2.0, 2.0),
             "verify": True,
@@ -3912,47 +3916,128 @@ def test_provider_failure_classification_uses_verified_https_probes(
     assert all(response.closed for response in responses)
 
 
-def test_accessable_checks_backend_before_external_network(monkeypatch):
-    ai = maica.MaicaAi.__new__(maica.MaicaAi)
-    ai.in_mas = False
-    ai.HTTP_TIMEOUT = (0.1, 0.1)
-    ai._ignore_accessable = False
-    ai._serving_status = None
-    ai.status = None
-    ai._MaicaAi__accessable = False
-
-    class Provider:
-        def __init__(self, available):
-            self.available = available
-
-        def get_provider(self):
-            return self.available
-
-        def set_provider_id(self, value):
-            self._provider_id = value
-
-        def get_provider_id(self):
-            return self._provider_id
-
-        def get_api_url(self):
-            return "https://backend.test/api"
-
-    checks = []
-    ai.provider_manager = Provider(False)
-    ai.provider_manager._provider_id = 1
-    ai.can_access_internet = lambda: checks.append("network") or True
-    ai.accessable()
-    assert ai.status == ai.MaicaAiStatus.FAILED_GET_NODE
-    assert ai.get_error_result()["status"] == "client_provider_unavailable"
-    assert checks == ["network"]
-
-    ai.provider_manager = Provider(True)
-    ai.can_access_internet = lambda: False
+@pytest.mark.parametrize("failure", ["timeout", "html", "invalid", "rejected", "maintenance"])
+def test_offline_probe_survives_backend_failure_and_retry(
+    isolated_maica_ai_globals, monkeypatch, failure
+):
     import requests
-    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: (_ for _ in ()).throw(IOError("offline")))
-    ai.accessable()
+
+    ai = maica.MaicaAi("account", "password")
+    ai.in_mas = False
+    ai.ciphertext = "token-value"
+    calls = []
+    online = False
+    ai.can_access_internet = lambda: calls.append("network") or online
+    ai.provider_manager.get_provider = lambda: calls.append("catalog") or True
+
+    def get(url, **kwargs):
+        calls.append(url.rsplit("/", 1)[-1])
+        if failure == "timeout":
+            raise requests.Timeout("backend timeout")
+        response = requests.Response()
+        response.status_code = 200
+        response._content = {
+            "html": b"<html>gateway</html>",
+            "invalid": b"[]",
+            "rejected": b'{"success":false,"exception":"gateway"}',
+            "maintenance": b'{"success":true,"content":"maintenance"}',
+        }[failure]
+        return response
+
+    monkeypatch.setattr(requests, "get", get)
+    assert ai.accessable() is False
+    assert calls == ["network", "catalog", "accessibility"]
     assert ai.status == ai.MaicaAiStatus.NO_INTERNET
-    assert ai.get_error_result()["status"] == "client_no_internet"
+    original = ai.get_error_result()
+    assert original["status"] == "client_no_internet"
+    assert original["exception"] == "External network check failed"
+    assert ai.is_failed() is True
+
+    # A reachable third-party site alone does not confirm service recovery.
+    online = True
+    assert ai.refresh_provider_list() is False
+    assert calls == ["network", "catalog", "accessibility"] * 2
+    assert ai.init_connect() is False
+    assert ai.status == ai.MaicaAiStatus.NO_INTERNET
+    assert ai.get_error_result() == original
+
+
+def test_no_internet_survives_late_transport_errors_and_cleanup(isolated_maica_ai_globals):
+    ai = maica.MaicaAi("account", "password")
+    ai.in_mas = False
+    ai.can_access_internet = lambda: False
+    ai.provider_manager.get_provider = lambda: False
+    assert ai.accessable() is False
+    original = ai.get_error_result()
+    ai._on_error(None, IOError("late connection reset"))
+    assert ai.status == ai.MaicaAiStatus.NO_INTERNET
+    ai._handle_response_timeout("chat", 12)
+    ai.set_error("maica_unified_error", "gateway", 502)
+    assert ai.status == ai.MaicaAiStatus.NO_INTERNET
+    assert ai.get_error_result() == original
+
+    ai.task_manager.ws_client = type("OldSocket", (), {"close": lambda self: None})()
+    ai.close_wss_session()
+    assert ai.init_connect() is False
+    assert ai.status == ai.MaicaAiStatus.NO_INTERNET
+    assert ai.get_error_result() == original
+
+
+def test_no_internet_clears_on_successful_login(isolated_maica_ai_globals):
+    ai = maica.MaicaAi("account", "password")
+    ai.set_error("client_no_internet", "offline")
+    ai.disable(ai.MaicaAiStatus.CONNECT_PROBLEM)
+    ai.clear_error()
+    assert ai.status == ai.MaicaAiStatus.NO_INTERNET
+    assert ai.error_message == "offline"
+
+    ai._handle_login_result(True)
+    assert ai.status == ai.MaicaAiStatus.CONNECTED
+    assert ai.error_protocol_status is None
+    assert ai.error_message is None
+
+
+def test_offline_local_provider_can_recover_after_catalog_failure(
+    isolated_maica_ai_globals, monkeypatch
+):
+    import requests
+
+    ai = maica.MaicaAi("account", "password")
+    ai.in_mas = False
+    ai.provider_id = 1
+    calls = []
+    ai.can_access_internet = lambda: calls.append("network") or False
+
+    def get(url, **kwargs):
+        calls.append(url)
+        if url == ai.provider_manager._provider_list:
+            raise requests.ConnectionError("offline")
+        response = requests.Response()
+        response.status_code = 200
+        if url.endswith("/accessibility"):
+            assert ai.is_checking_availability()
+            assert not ai.init_connect()
+            assert not ai.is_failed()
+            response._content = b'{"success":true,"content":"serving"}'
+        else:
+            response._content = b'{"success":true,"content":{}}'
+        return response
+
+    monkeypatch.setattr(requests, "get", get)
+    assert ai.accessable() is False
+    assert ai.status == ai.MaicaAiStatus.NO_INTERNET
+    ai.provider_id = 9999
+    assert ai.accessable() is True
+    assert calls == ["network", ai.provider_manager._provider_list] * 2 + [
+        "http://127.0.0.1:6000/accessibility",
+        "http://127.0.0.1:6000/version",
+        "http://127.0.0.1:6000/defaults",
+    ]
+    assert ai.status == ai.MaicaAiStatus.IDLE
+    assert ai.error_protocol_status is None
+    assert ai.error_message is None
+    ai._handle_response_timeout("chat", 12)
+    assert ai.status == ai.MaicaAiStatus.CONNECT_PROBLEM
 
 
 def test_provider_refresh_routes_disconnected_failure_through_ai_status(
@@ -4046,6 +4131,7 @@ def test_provider_refresh_preserves_disconnected_authentication_error(
 def test_accessable_only_uses_maintenance_for_explicit_non_serving(monkeypatch):
     ai = maica.MaicaAi.__new__(maica.MaicaAi)
     ai.in_mas = False
+    ai.can_access_internet = lambda: True
     ai.HTTP_TIMEOUT = (0.1, 0.1)
     ai._ignore_accessable = False
     ai._serving_status = None

@@ -149,6 +149,7 @@ class MaicaAi(ChatBotInterface):
             "client_token_generation_failed": TOKEN_GENERATION_FAILED,
             "client_server_unavailable": SERVER_MAINTAIN,
             "client_availability_failed": CONNECT_PROBLEM,
+            "client_no_internet": NO_INTERNET,
             "client_network_error": CONNECT_PROBLEM,
             "client_response_timeout": CONNECT_PROBLEM,
             "client_response_invalid": RESPONSE_INVALID,
@@ -795,7 +796,17 @@ class MaicaAi(ChatBotInterface):
         message = self._prepare_message_for_renpy(res[1])
         return (res[0], message, res[2] if len(res) >= 3 else False)
 
-    def _clear_error_unlocked(self, status=None):
+    def _has_no_internet_error(self):
+        return getattr(self, "status", None) == self.MaicaAiStatus.NO_INTERNET
+
+    def _clear_error_unlocked(self, status=None, service_ready=False):
+        # Retrying or closing an old socket cannot establish that MAICA works.
+        if (
+            self._has_no_internet_error()
+            and not service_ready
+            and status != self.MaicaAiStatus.CONNECTED
+        ):
+            return
         self.error_protocol_status = None
         self.error_message = None
         self.error_protocol_code = None
@@ -808,7 +819,7 @@ class MaicaAi(ChatBotInterface):
             self.status = self.MaicaAiStatus.IDLE
 
     def clear_error(self, status=None):
-        """Clear protocol failure details and move to a non-error status."""
+        """Clear ordinary failures, preserving NO_INTERNET until service recovery."""
         connection_lock = getattr(self, "_connection_state_lock", None)
         if connection_lock is None:
             return self._clear_error_unlocked(status)
@@ -819,6 +830,8 @@ class MaicaAi(ChatBotInterface):
         sticky_status = getattr(self, "_sticky_disable_status", None)
         if sticky_status is not None:
             self.status = sticky_status
+            return
+        if self._has_no_internet_error():
             return
         self.error_protocol_status = status
         self.error_message = message
@@ -1553,13 +1566,15 @@ class MaicaAi(ChatBotInterface):
     def is_failed(self):
         """返回maica是否处于异常状态"""
         task_manager = getattr(self, "task_manager", None)
+        status = getattr(self, "status", None)
+        # A local provider may still pass the pending availability check.
+        if status == self.MaicaAiStatus.NO_INTERNET and self.is_checking_availability():
+            status = self.MaicaAiStatus.WAIT_AVAILABILITY
         return bool(
             self.is_connection_interrupted()
             or bool(task_manager and task_manager.is_task_failed())
             or self.response_timed_out()
-            or self.MaicaAiStatus.is_submod_exception(
-                getattr(self, "status", None)
-            )
+            or self.MaicaAiStatus.is_submod_exception(status)
         )
 
     def _prepare_authenticated_operation(self):
@@ -2353,7 +2368,7 @@ class MaicaAi(ChatBotInterface):
             self.status = sticky_status
             return False
         self.__accessable = accessible
-        self._clear_error_unlocked(status)
+        self._clear_error_unlocked(status, service_ready=accessible)
         return True
 
     def _set_accessibility_state(self, accessible, status):
@@ -2444,25 +2459,23 @@ class MaicaAi(ChatBotInterface):
                 )
                 return False
 
+        # Probe once before the first request. Local deployments can still work
+        # when neither external HTTPS site is reachable.
+        if not self.can_access_internet():
+            self.set_error("client_no_internet", "External network check failed")
+            logger.warning("accessable(): external HTTPS checks failed, continuing with MAICA")
+
         # 获取服务节点
         try:
-            if not self.provider_manager.get_provider():
-                if self.provider_id != 9999:
-                    provider_error = self.get_provider_refresh_error() or {}
-                    if self.can_access_internet():
-                        self.set_error(
-                            "client_provider_unavailable",
-                            provider_error.get("exception") or "Failed to retrieve a service provider",
-                            provider_error.get("code"),
-                            fallback=self.MaicaAiStatus.FAILED_GET_NODE,
-                        )
-                    else:
-                        self.set_error(
-                            "client_no_internet",
-                            "External network check failed",
-                            fallback=self.MaicaAiStatus.NO_INTERNET,
-                        )
-                    return False
+            if not self.provider_manager.get_provider() and self.provider_id != 9999:
+                provider_error = self.get_provider_refresh_error() or {}
+                self.set_error(
+                    "client_provider_unavailable",
+                    provider_error.get("exception") or "Failed to retrieve a service provider",
+                    provider_error.get("code"),
+                    fallback=self.MaicaAiStatus.FAILED_GET_NODE,
+                )
+                return False
             vista_manager = getattr(self, "vista_manager", None)
             if vista_manager is not None:
                 vista_manager.base_url = self.provider_manager.get_api_url()
@@ -2470,38 +2483,23 @@ class MaicaAi(ChatBotInterface):
         except Exception as e:
             logger.error("accessable(): service provider lookup failed: {}".format(e))
             if self.provider_id != 9999:
-                if self.can_access_internet():
-                    self.set_error(
-                        "client_provider_unavailable",
-                        u"{}".format(e),
-                        fallback=self.MaicaAiStatus.FAILED_GET_NODE,
-                    )
-                else:
-                    self.set_error(
-                        "client_no_internet",
-                        u"{}".format(e),
-                        fallback=self.MaicaAiStatus.NO_INTERNET,
-                    )
+                self.set_error(
+                    "client_provider_unavailable",
+                    u"{}".format(e),
+                    fallback=self.MaicaAiStatus.FAILED_GET_NODE,
+                )
                 return False
 
-        #获取节点可用性
-        import requests, json
+        # 获取节点可用性
+        import requests
         accessibility_url = self.provider_manager.get_api_url() + "/accessibility"
         logger.debug("accessable(): GET /accessibility from {}".format(accessibility_url))
         try:
             res = requests.get(accessibility_url, timeout=self.HTTP_TIMEOUT)
             d = res.json()
         except Exception as e:
-            if self.can_access_internet():
-                self.set_error("client_network_error", u"{}".format(e))
-                logger.error("accessable(): backend is unreachable: {}".format(e))
-            else:
-                self.set_error(
-                    "client_no_internet",
-                    u"{}".format(e),
-                    fallback=self.MaicaAiStatus.NO_INTERNET,
-                )
-                logger.error("accessable(): backend and external network checks failed: {}".format(e))
+            self.set_error("client_network_error", u"{}".format(e))
+            logger.error("accessable(): GET /accessibility failed: {}".format(e))
             return False
         if not isinstance(d, dict):
             self.set_error(
@@ -2566,7 +2564,7 @@ class MaicaAi(ChatBotInterface):
             self.error_message = None
             self.error_protocol_code = None
             self.status = sticky_status
-        elif status is not None:
+        elif status is not None and not self._has_no_internet_error():
             self.status = status
         self.__accessable = False
 
