@@ -32,7 +32,7 @@ RENAMES = {
     "sf_extraction": "savefile_access",
     "max_length": "session_len_limit",
 }
-PERSISTENT_SETTINGS = tuple(sorted(set(RENAMES.values()) | {"session_rnds_limit"}))
+PERSISTENT_SETTINGS = tuple(sorted(set(RENAMES.values()) | {"session_rnds_limit", "trim_quality_chk"}))
 RETIRED_PERSISTENT_SETTINGS = {"ic_prep", "twk_super"}
 ADVANCED_SETTING_KEYS = (
     "max_tokens",
@@ -1389,10 +1389,14 @@ def test_c_session_round_limit_keeps_disable_outside_the_slider_range():
     assert 'SetDict(persistent.maica_setting_dict, "session_rnds_limit", mdef_setting["session_rnds_limit"])' in screen
 
 
-def test_c_session_round_limit_can_be_applied_and_discarded():
+@pytest.mark.parametrize(
+    ("key", "attribute"),
+    [("session_rnds_limit", "max_history_rounds"), ("trim_quality_chk", "trim_quality_chk")],
+)
+def test_c_session_trim_settings_can_be_applied_and_discarded(key, attribute):
     header = source("game/Submods/MAICA_ChatSubmod/header.rpy")
-    setting = 'persistent.maica_setting_dict["session_rnds_limit"]'
-    runtime = "store.maica.maica_instance.max_history_rounds"
+    setting = f'persistent.maica_setting_dict["{key}"]'
+    runtime = f"store.maica.maica_instance.{attribute}"
     assert f"{runtime} = {setting}" in function_body(header, "maica_apply_setting")
     assert f"{setting} = {runtime}" in function_body(header, "maica_discard_setting")
 

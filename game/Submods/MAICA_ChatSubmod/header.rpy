@@ -28,6 +28,7 @@ default -1499 persistent.maica_setting_dict = {
     "chat_session":1,
     "console":True,
     "gen_quality_chk":True,
+    "trim_quality_chk":True,
     "input_lang_detect":True,
     "pprt":True
 }
@@ -244,6 +245,7 @@ init 10 python:
         "use_anim_background": True,
         "tz":maica_get_system_timezone(),
         "gen_quality_chk":True,
+        "trim_quality_chk":True,
         "input_lang_detect":True,
         "pprt":True
     }
@@ -287,6 +289,7 @@ init 10 python:
         "enable_mf",
         "enable_mt",
         "gen_quality_chk",
+        "trim_quality_chk",
         "input_lang_detect",
         "pprt",
         "use_custom_model_config",
@@ -300,6 +303,7 @@ init 10 python:
         # "enable_mf",
         # "enable_mt",
         # "gen_quality_chk",
+        # "trim_quality_chk",
         # "input_lang_detect",
         # "pprt",
         # "use_custom_model_config",
@@ -797,6 +801,7 @@ init 10 python:
         store.maica.maica_instance.max_history_rounds = persistent.maica_setting_dict["session_rnds_limit"]
         store.maica.maica_instance.tz = persistent.maica_setting_dict["tz"]
         store.maica.maica_instance.gen_quality_chk = persistent.maica_setting_dict["gen_quality_chk"]
+        store.maica.maica_instance.trim_quality_chk = persistent.maica_setting_dict["trim_quality_chk"]
         store.maica.maica_instance.input_lang_detect = persistent.maica_setting_dict["input_lang_detect"]
         store.maica.maica_instance.pprt = persistent.maica_setting_dict["pprt"]
         store.persistent.maica_mtrigger_status = copy.deepcopy(store.maica.maica_instance.mtrigger_manager.output_settings())
@@ -836,6 +841,7 @@ init 10 python:
         persistent.maica_setting_dict["session_rnds_limit"] = store.maica.maica_instance.max_history_rounds
         persistent.maica_setting_dict["tz"] = store.maica.maica_instance.tz
         persistent.maica_setting_dict["gen_quality_chk"] = store.maica.maica_instance.gen_quality_chk
+        persistent.maica_setting_dict["trim_quality_chk"] = store.maica.maica_instance.trim_quality_chk
         persistent.maica_setting_dict["input_lang_detect"] = store.maica.maica_instance.input_lang_detect
         persistent.maica_setting_dict["pprt"] = store.maica.maica_instance.pprt
         store.maica.maica_instance.mtrigger_manager.enable_map = store.persistent.maica_mtrigger_status
@@ -1501,6 +1507,13 @@ screen maica_setting():
                 textbutton _("Session quality review: [persistent.maica_setting_dict.get('gen_quality_chk')]"):
                     action ToggleDict(persistent.maica_setting_dict, "gen_quality_chk", True, False)
                     hovered SetField(_tooltip, "value", _("Require MNerve to check generation quality after session exceeds 3 rounds.\n+ Quantitatively evaluate generation quality\n- Extra consumation of MNerve"))
+                    unhovered SetField(_tooltip, "value", _tooltip.default)
+
+            hbox:
+                style_prefix "generic_fancy_check"
+                textbutton _("Quality aware trimming: [persistent.maica_setting_dict.get('trim_quality_chk')]"):
+                    action ToggleDict(persistent.maica_setting_dict, "trim_quality_chk", True, False)
+                    hovered SetField(_tooltip, "value", _("Require MNerve to check session quality on trimming, to determine preserving threshold.\n+ So you don't have to manually reset your session that often for quality issue\n- Extra consumation of MNerve and extra waiting while trimming\n- Possible false positives and context consistency drop are expected"))
                     unhovered SetField(_tooltip, "value", _tooltip.default)
 
             hbox:

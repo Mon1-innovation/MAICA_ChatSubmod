@@ -972,6 +972,12 @@ translate chinese strings:
     # game/Submods/MAICA_ChatSubmod/header.rpy:843
     old "Require MNerve to check generation quality after session exceeds 3 rounds.\n+ Quantitatively evaluate generation quality\n- Extra consumation of MNerve"
     new "对话长度超过3轮后, 在每轮对话结束时, 要求MNerve介入检查输出合理性.\n+ 量化地检测判断会话劣化情况, 以免用户注意不到\n- 产生额外的MNerve开销"
+    # game/Submods/MAICA_ChatSubmod/header.rpy:1514
+    old "Quality aware trimming: [persistent.maica_setting_dict.get('trim_quality_chk')]"
+    new "质量感知裁剪: [persistent.maica_setting_dict.get('trim_quality_chk')]"
+    # game/Submods/MAICA_ChatSubmod/header.rpy:1516
+    old "Require MNerve to check session quality on trimming, to determine preserving threshold.\n+ So you don't have to manually reset your session that often for quality issue\n- Extra consumation of MNerve and extra waiting while trimming\n- Possible false positives and context consistency drop are expected"
+    new "在session超长并自动裁剪时, 由MNerve检查质量并决定是否改为裁剪至空.\n+ 避免糟糕的上下文一贯始终, 减少必须手动清理的情况\n- 产生额外的MNerve开销, 裁剪操作也会变慢\n- MNerve可能判断错误, 也可能导致上下文连贯性下降"
     # game/Submods/MAICA_ChatSubmod/header.rpy:985
     old "MVista images"
     new "MVista图片"
@@ -1125,7 +1131,7 @@ translate chinese strings:
     new "重置会话长度限制"
 
     old "Max rounds each session will preserve, in range of 10-60.\n* Session will be trimmed on hitting limit, preserving approximately 2/3\n* Too high or too low value can cause performance and generation quality issues"
-    new "会话保留的最大轮数. 范围10-60.\n* 长度达到限制后, MAICA会裁剪其中较早的部分, 直至少于限制的 2/3\n* 过大或过小的值可能导致表现和性能问题"
+    new "会话保留的最大轮数. 范围10-60.\n* 轮数达到限制后, MAICA会裁剪其中较早的部分, 直至少于限制的 2/3\n* 过大或过小的值可能导致表现和性能问题"
 
     old "Chat session round limit"
     new "会话轮数上限"

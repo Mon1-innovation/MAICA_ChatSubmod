@@ -327,6 +327,7 @@ class MaicaAi(ChatBotInterface):
         self.mtrigger_manager = maica_mtrigger.MTriggerManager()
         self.tz = "Asia/Shanghai"
         self.gen_quality_chk = False
+        self.trim_quality_chk = True
         self.default_setting = {
             "deformation": False,
             "enable_mf": True,
@@ -335,6 +336,7 @@ class MaicaAi(ChatBotInterface):
             "frequency_penalty": 0.44,
             "gen_enforce_lang": True,
             "gen_quality_chk": True,
+            "trim_quality_chk": self.trim_quality_chk,
             "max_tokens": 1600,
             "mf_const_sf_access": 0,
             "mf_const_tools": 1,
@@ -1720,6 +1722,7 @@ class MaicaAi(ChatBotInterface):
             "session_rnds_limit": self.max_history_rounds,
             "tz": self.tz,
             "gen_quality_chk": self.gen_quality_chk,
+            "trim_quality_chk": self.trim_quality_chk,
         })
         data['chat_params'].update(
             maica_v13_migration.filter_advanced_settings(self.modelconfig)

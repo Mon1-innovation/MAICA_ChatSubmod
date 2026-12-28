@@ -3005,6 +3005,23 @@ def test_setting_payload_does_not_inject_advanced_defaults(
     assert set(params).isdisjoint(maica_v13_migration.ADVANCED_SETTING_KEYS)
 
 
+@pytest.mark.parametrize("gen_enabled", [False, True])
+def test_trim_quality_check_defaults_on_and_is_independent_of_generation_review(
+    isolated_maica_ai_globals, gen_enabled,
+):
+    ai = maica.MaicaAi("account", "password")
+    ai.gen_quality_chk = gen_enabled
+    assert ai.default_setting["trim_quality_chk"] is True
+    assert ai.build_setting_config()["chat_params"]["trim_quality_chk"] is True
+
+    for enabled in (False, True):
+        ai.trim_quality_chk = enabled
+        ai.modelconfig = {"trim_quality_chk": not enabled}
+        params = ai.build_setting_config()["chat_params"]
+        assert params["trim_quality_chk"] is enabled
+        assert params["gen_quality_chk"] is gen_enabled
+
+
 def test_session_round_limit_is_independent_of_length_and_advanced_settings(
     isolated_maica_ai_globals,
 ):
