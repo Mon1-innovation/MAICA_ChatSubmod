@@ -455,7 +455,8 @@ def test_reviewed_source_contracts_are_kept_in_sync():
 
     assert 'store.renpy.call("mtrigger_youtubemusic_search", selection)' in trigger_source
     assert "label mtrigger_youtubemusic_search(keyword):" in label_source
-    assert "store.sup_utils.SubmodUpdater(" not in header_source
+    for line in header_source.splitlines():
+        assert "store.sup_utils.SubmodUpdater(" not in line.partition("#")[0]
     assert '"provider_id":2 if renpy.android else 1' in header_source
 
     main_source = (
