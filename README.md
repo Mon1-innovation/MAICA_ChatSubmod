@@ -52,6 +52,7 @@ Blessland(光耀之地) 是 MAICA 的前端, 基于 MAICA 的聊天子模组.
 3. 关闭游戏, 按平台安装.
    - Windows/Android/Linux 请按 zip 中的文件夹结构合并到游戏根目录, 例如 `DDLC`、`MAS_CN001***/Monika After Story` 或 `DDLC.exe`/`MAS.exe`/`DDLC.sh` 所在的目录. 请勿直接解压到 `Submods` 文件夹!
    - macOS 下安装方式有差异, 请先阅读 [macosx_install/mac_install_zh.md](macosx_install/mac_install_zh.md). 附有快速安装脚本 [macosx_install/mac_install.command](macosx_install/mac_install.command).
+     > 由于缺乏实机测试条件, macOS的支持目前仍属于实验性.  
      > 如果脚本无法正常工作, 请参照说明手动安装.
 4. 由于部分平台下的兼容性隐患, `Submod Updater Plugin`集成已弃用, 请每次按照安装流程更新.
 

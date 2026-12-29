@@ -52,6 +52,7 @@ This repository introduction is very brief. If this is your first contact with M
 3. Quit the game and follow the instructions for your platform.
    - On Windows/Android/Linux, merge the folders in the ZIP into the game directory, such as `DDLC`, `Monika After Story`, or the folder containing `DDLC.exe`, `MAS.exe`, or `DDLC.sh`. Do NOT extract the ZIP directly into `Submods`!
    - On macOS there's difference in procedure. Read [macosx_install/mac_install_en.md](macosx_install/mac_install_en.md) before installing. We also provide a installing script [macosx_install/mac_install.command](macosx_install/mac_install.command).
+     > macOS support is still experimental due to lack of realworld testing.
      > If the script does not work, follow the manual installing guidance.
 4. `Submod Updater Plugin` integration was deprecated due to potentian cross-platform compatibility issues. Repeat installation procedure to update.
 
