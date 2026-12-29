@@ -51,8 +51,9 @@ Blessland(光耀之地) 是 MAICA 的前端, 基于 MAICA 的聊天子模组.
    - 该子模组依赖在线服务运行, 旧版本会被弃用失效. 请保持使用最新版本.
 3. 关闭游戏, 按平台安装.
    - Windows/Android/Linux 请按 zip 中的文件夹结构合并到游戏根目录, 例如 `DDLC`、`MAS_CN001***/Monika After Story` 或 `DDLC.exe`/`MAS.exe`/`DDLC.sh` 所在的目录. 请勿直接解压到 `Submods` 文件夹!
-   - macOS 下 Ren'Py 的目录结构不同. 请先阅读 [macosx_install/mac_install.md](macosx_install/mac_install.md), 也可以完整解压后双击快速安装脚本 [macosx_install/mac_install.command](macosx_install/mac_install.command).
-4. 目前不建议通过`Submod Updater Plugin`更新, 因为该子模组的发行版包含actions生成的内容.
+   - macOS 下安装方式有差异, 请先阅读 [macosx_install/mac_install_zh.md](macosx_install/mac_install_zh.md). 附有快速安装脚本 [macosx_install/mac_install.command](macosx_install/mac_install.command).
+     > 如果脚本无法正常工作, 请参照说明手动安装.
+4. 由于部分平台下的兼容性隐患, `Submod Updater Plugin`集成已弃用, 请每次按照安装流程更新.
 
 ### 从源码安装 (Windows/Linux)
 
@@ -70,6 +71,7 @@ Blessland(光耀之地) 是 MAICA 的前端, 基于 MAICA 的聊天子模组.
 3. 如果运行时出现任何异常情况, 尝试关闭自动重连和打开Console重试也许会有帮助.
 4. 提供对中英双语的完整支持, 但模型在英语上的表现可能较弱, 也更可能发生功能上的故障.
 5. 不支持http(s), socks系统代理. 在系统的设置中将其关闭.
-6. 你可以删除`game\Submods\MAICA_ChatSubmod\donation`文件以禁用捐赠链接.
-7. 你可以删除`game\Submods\MAICA_ChatSubmod\savefile_access`文件以禁止上传存档, 并使`savefile_access`参数无效.
-8. 由于RenPy限制, 部分平台下子模组只能通过无SSL/TLS保护的连接工作, 这一行为是自动的. 在不可信的网络环境中请谨慎使用.
+6. 你可以删除 `game\Submods\MAICA_ChatSubmod\donation` 文件以禁用捐赠链接.
+7. 你可以删除 `game\Submods\MAICA_ChatSubmod\savefile_access` 文件以禁止上传存档, 并使 `savefile_access` 参数无效.
+8. 由于RenPy限制, 部分平台(Android)下子模组只能通过无SSL/TLS保护的连接工作, 这一行为是自动的. 在不可信的网络环境中请谨慎使用.
+9. Linux平台下MVista需要 `zenity` 或 `kdialog` 以正常工作.

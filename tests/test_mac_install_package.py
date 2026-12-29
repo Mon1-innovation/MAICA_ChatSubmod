@@ -10,7 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 MAC_SHIM_DIR = ROOT / "Contents" / "MacOS" / "lib" / "darwin-x86_64" / "Lib"
 WINDOWS_SHIM_DIR = ROOT / "lib" / "windows-i686" / "Lib"
 INSTALLER = ROOT / "macosx_install" / "mac_install.command"
-GUIDE = ROOT / "macosx_install" / "mac_install.md"
 MAGICK = Path("game/Submods/MAICA_ChatSubmod/macosx/magick")
 
 
@@ -29,10 +28,10 @@ def test_mac_runtime_shims_match_the_windows_set():
         assert (MAC_SHIM_DIR / name).read_bytes() == (WINDOWS_SHIM_DIR / name).read_bytes()
 
 
-@pytest.mark.parametrize("readme", ["README.md", "README_EN.md"])
-def test_readmes_link_to_the_installer_and_guide(readme):
+@pytest.mark.parametrize("readme,language", [("README.md", "zh"), ("README_EN.md", "en")])
+def test_readmes_link_to_the_installer_and_guide(readme, language):
     source = (ROOT / readme).read_text(encoding="utf-8")
-    for path in (INSTALLER, GUIDE):
+    for path in (INSTALLER, INSTALLER.with_name("mac_install_{}.md".format(language))):
         assert f"]({path.relative_to(ROOT).as_posix()})" in source
     assert "-generic" in source and "-macosx" in source
 
@@ -44,12 +43,24 @@ def test_installer_targets_the_packaged_runtime_directory():
     assert b"\r" not in INSTALLER.read_bytes()
     assert "Contents/MacOS/lib/darwin-x86_64/Lib" in source
     assert "Contents/Resources/autorun" in source
-    assert "codesign --force --deep --sign -" in source
+    assert 'app="$dir/DDLC.app"' in source
+    assert 'RESIGN_MODE="no"' in source[:source.index("main()")]
+    assert 'codesign --verify --deep --strict' in source
+    assert 'resign_app "$APP" || die' in source
+    assert "codesign --force --deep" not in source
+    assert "xattr -cr" not in source
 
 
-def test_guide_documents_both_install_targets():
-    guide = GUIDE.read_text(encoding="utf-8")
+@pytest.mark.parametrize("language,notice", [
+    ("zh", "> 这篇文档由AI编写"),
+    ("en", "> This document was written by AI"),
+])
+def test_guide_documents_both_install_targets(language, notice):
+    guide = INSTALLER.with_name(f"mac_install_{language}.md").read_text(encoding="utf-8")
 
+    assert guide.splitlines()[0] == notice
+    assert "Gatekeeper" in guide
+    assert "zsh: killed" in guide
     assert "Contents/Resources/autorun" in guide
     assert "Contents/MacOS/lib/darwin-x86_64/Lib" in guide
     assert "mac_install.command" in guide
@@ -82,7 +93,7 @@ def test_install_from_outside_the_unpacked_directory(tmp_path, shim_only):
     (base / "game/keep.me").touch()
     lib = app / MAC_SHIM_DIR.relative_to(ROOT)
     lib.mkdir(parents=True)
-    command = [bash, script.relative_to(tmp_path).as_posix(), "--app", app.name, "--yes", "--no-resign"]
+    command = [bash, script.relative_to(tmp_path).as_posix(), "--app", app.name + "/", "--yes"]
     if shim_only:
         command.append("--shim-only")
     subprocess.run(command, cwd=tmp_path, check=True, stdin=subprocess.DEVNULL)

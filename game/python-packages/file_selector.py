@@ -1,33 +1,56 @@
 # -*- coding: utf-8 -*-
-import ctypes
-from ctypes import wintypes
+import errno
+import subprocess
+import sys
 
-class OPENFILENAME(ctypes.Structure):
-    _fields_ = [
-        ('lStructSize', wintypes.DWORD),
-        ('hwndOwner', wintypes.HWND),
-        ('hInstance', wintypes.HINSTANCE),
-        ('lpstrFilter', wintypes.LPCWSTR),
-        ('lpstrCustomFilter', wintypes.LPWSTR),
-        ('nMaxCustFilter', wintypes.DWORD),
-        ('nFilterIndex', wintypes.DWORD),
-        ('lpstrFile', wintypes.LPWSTR),
-        ('nMaxFile', wintypes.DWORD),
-        ('lpstrFileTitle', wintypes.LPWSTR),
-        ('nMaxFileTitle', wintypes.DWORD),
-        ('lpstrInitialDir', wintypes.LPCWSTR),
-        ('lpstrTitle', wintypes.LPCWSTR),
-        ('Flags', wintypes.DWORD),
-        ('nFileOffset', wintypes.WORD),
-        ('nFileExtension', wintypes.WORD),
-        ('lpstrDefExt', wintypes.LPCWSTR),
-        ('lCustData', wintypes.LPARAM),
-        ('lpfnHook', wintypes.LPVOID),
-        ('lpTemplateName', wintypes.LPCWSTR),
-        ('pvReserved', wintypes.LPVOID),
-        ('dwReserved', wintypes.DWORD),
-        ('FlagsEx', wintypes.DWORD),
-    ]
+
+_MAC_DIALOG = """on run argv
+    try
+        set chosenFile to choose file with prompt (item 1 of argv) of type {"public.image"}
+        return POSIX path of chosenFile
+    on error number -128
+        return ""
+    end try
+end run"""
+
+
+def _dialog(command):
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    output, _ = process.communicate()
+    if process.returncode == 1 and command[0] in ("zenity", "kdialog"):
+        return u""  # User cancelled. Do not open another picker.
+    if process.returncode:
+        raise RuntimeError("{} exited with status {}".format(command[0], process.returncode))
+    # Remove the dialog's line terminator only. Spaces are valid in filenames.
+    if output.endswith(b"\n"):
+        output = output[:-1]
+    return output.decode("utf-8")
+
+
+def select_file(title=None, file_types=None):
+    """Choose an MVista image. Cancellation returns an empty Unicode string."""
+    title = title or u"Select an image"
+    if sys.platform == "win32":
+        return _select_windows_file(title, file_types)
+
+    # Pass the prompt as an argument, including on Ren'Py 6's Python 2.
+    if not isinstance(title, bytes):
+        title = title.encode("utf-8")
+    if sys.platform == "darwin":
+        return _dialog(["/usr/bin/osascript", "-e", _MAC_DIALOG, title])
+    if sys.platform.startswith("linux"):
+        images = "*.png *.jpg *.jpeg *.webp *.gif *.bmp *.PNG *.JPG *.JPEG *.WEBP *.GIF *.BMP"
+        for command in (
+            ["zenity", "--file-selection", "--title", title, "--file-filter", images],
+            ["kdialog", "--title", title, "--getopenfilename", ".", images],
+        ):
+            try:
+                return _dialog(command)
+            except OSError as error:
+                if error.errno != errno.ENOENT:
+                    raise
+        raise RuntimeError("Install zenity or kdialog to select images")
+    raise RuntimeError("Unsupported desktop platform: {}".format(sys.platform))
 
 
 def _build_filter_string(file_types):
@@ -47,20 +70,36 @@ def _build_filter_string(file_types):
     return filter_str
 
 
-def select_file(title=None, file_types=None):
-    """
-    打开Windows文件选择对话框
+def _select_windows_file(title, file_types):
+    import ctypes
+    from ctypes import wintypes
 
-    Args:
-        title (str): 对话框标题，默认为"选择文件"
-        file_types (list): 文件类型列表，格式为 [('描述', '扩展名'), ...]
-                          默认为 [('所有文件', '*.*'), ('文本文件', '*.txt')]
-
-    Returns:
-        str: 选中的文件路径，未选择则返回空字符串
-    """
-    if title is None:
-        title = u"选择文件"
+    class OPENFILENAME(ctypes.Structure):
+        _fields_ = [
+            ('lStructSize', wintypes.DWORD),
+            ('hwndOwner', wintypes.HWND),
+            ('hInstance', wintypes.HINSTANCE),
+            ('lpstrFilter', wintypes.LPCWSTR),
+            ('lpstrCustomFilter', wintypes.LPWSTR),
+            ('nMaxCustFilter', wintypes.DWORD),
+            ('nFilterIndex', wintypes.DWORD),
+            ('lpstrFile', wintypes.LPWSTR),
+            ('nMaxFile', wintypes.DWORD),
+            ('lpstrFileTitle', wintypes.LPWSTR),
+            ('nMaxFileTitle', wintypes.DWORD),
+            ('lpstrInitialDir', wintypes.LPCWSTR),
+            ('lpstrTitle', wintypes.LPCWSTR),
+            ('Flags', wintypes.DWORD),
+            ('nFileOffset', wintypes.WORD),
+            ('nFileExtension', wintypes.WORD),
+            ('lpstrDefExt', wintypes.LPCWSTR),
+            ('lCustData', wintypes.LPARAM),
+            ('lpfnHook', wintypes.LPVOID),
+            ('lpTemplateName', wintypes.LPCWSTR),
+            ('pvReserved', wintypes.LPVOID),
+            ('dwReserved', wintypes.DWORD),
+            ('FlagsEx', wintypes.DWORD),
+        ]
 
     if file_types is None:
         file_types = [(u"所有文件", u"*.*"), (u"文本文件", u"*.txt")]
@@ -77,7 +116,3 @@ def select_file(title=None, file_types=None):
     if ctypes.windll.comdlg32.GetOpenFileNameW(ctypes.byref(ofn)):
         return buffer.value
     return u""
-
-if __name__ == "__main__":
-    selected = select_file()
-    print(u"选择的文件:", selected if selected else u"未选择")

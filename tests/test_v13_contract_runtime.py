@@ -2743,7 +2743,8 @@ def test_close_during_connection_is_intentional_and_does_not_set_13411(
             self.keep_running = False
             self.close_calls = 0
 
-        def run_forever(self):
+        def run_forever(self, sslopt=None):
+            self.sslopt = sslopt
             self.keep_running = True
             started.set()
             stopped.wait(2.0)
@@ -2776,6 +2777,8 @@ def test_close_during_connection_is_intentional_and_does_not_set_13411(
         if ai.multi_lock.locked():
             ai.multi_lock.release()
 
+    import certifi
+    assert client.sslopt == {"ca_certs": certifi.where()}
     assert client.close_calls == 1
     assert ai.status == ai.MaicaAiStatus.IDLE
     assert ai.error_protocol_status is None

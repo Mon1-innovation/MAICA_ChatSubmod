@@ -2,6 +2,11 @@
 
 translate chinese strings:
 
+    old "MAICA: Failed opening image explorer. Check if zenity or kdialog installed"
+    new "MAICA: 无法打开图片查看器, 可能需要zenity/kdialog"
+    old "MAICA: Failed opening image explorer"
+    new "MAICA: 无法打开图片查看器"
+
     # game/Submods/MAICA_ChatSubmod/screen_subs_vista.rpy:46
     old "Upload"
     new "上传"

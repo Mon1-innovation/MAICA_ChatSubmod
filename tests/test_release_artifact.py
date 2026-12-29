@@ -56,7 +56,8 @@ def test_packager_selects_platform_files_and_restores_unix_permissions(tmp_path)
         submod + "macosx/magick",
         submod + "macosx/LICENSE",
         "macosx_install/mac_install.command",
-        "macosx_install/mac_install.md",
+        "macosx_install/mac_install_zh.md",
+        "macosx_install/mac_install_en.md",
         "Contents/MacOS/lib/darwin-x86_64/Lib/Cookie.py",
     }
     for name in common | generic | mac | {"game/__pycache__/cache.pyc", "game/old.pyo"}:

@@ -445,19 +445,18 @@ def test_reviewed_source_contracts_are_kept_in_sync():
         / "MAICA_ChatSubmod"
         / "trigger_labels.rpy"
     ).read_text(encoding="utf-8")
-    api_source = (
+    header_source = (
         Path(__file__).resolve().parents[1]
         / "game"
         / "Submods"
         / "MAICA_ChatSubmod"
-        / "api.rpy"
+        / "header.rpy"
     ).read_text(encoding="utf-8")
 
     assert 'store.renpy.call("mtrigger_youtubemusic_search", selection)' in trigger_source
     assert "label mtrigger_youtubemusic_search(keyword):" in label_source
-    assert "def maica_set_plain_provider():" in api_source
-    assert "store.persistent.maica_setting_dict['provider_id'] = 2" in api_source
-    assert "store.maica.maica_instance.provider_id = 2" in api_source
+    assert "store.sup_utils.SubmodUpdater(" not in header_source
+    assert '"provider_id":2 if renpy.android else 1' in header_source
 
     main_source = (
         Path(__file__).resolve().parents[1]

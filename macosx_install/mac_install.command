@@ -5,17 +5,17 @@
 #
 # 用法:
 #   ./macosx_install/mac_install.command
-#   ./macosx_install/mac_install.command --app "/Applications/MAS.app"
-#   ./macosx_install/mac_install.command --app "/Applications/MAS.app" --game "/Applications/MAS.app/Contents/Resources/autorun"
-#   ./macosx_install/mac_install.command --app "/Applications/MAS.app" --shim-only --yes
+#   ./macosx_install/mac_install.command --app "/Applications/DDLC.app"
+#   ./macosx_install/mac_install.command --app "/Applications/DDLC.app" --game "/Applications/DDLC.app/Contents/Resources/autorun"
+#   ./macosx_install/mac_install.command --app "/Applications/DDLC.app" --shim-only --yes
 #
 # 选项:
 #   --app PATH       .app 路径(不填则自动探测/交互询问)
 #   --game PATH      游戏根目录(不填则按 .app 结构推断)
 #   --shim-only      只安装运行库补丁, 不动 game/ 与 characters/
 #   -y, --yes        不询问, 直接执行
-#   --resign         修改后强制 ad-hoc 重签
-#   --no-resign      不重签
+#   --resign         显式请求本地 ad-hoc 重签并验证
+#   --no-resign      不重签(默认)
 #   -h, --help       显示帮助
 #
 # 退出码: 0 成功 / 1 失败 / 2 用户取消
@@ -34,7 +34,7 @@ APP=""
 GAME_BASE=""
 SHIM_ONLY=0
 ASSUME_YES=0
-RESIGN_MODE="ask"
+RESIGN_MODE="no"
 INTERACTIVE=0
 [ -t 0 ] && INTERACTIVE=1
 
@@ -44,7 +44,7 @@ step() { printf '  - %s\n' "$*"; }
 
 pause_if_interactive() {
     [ "$INTERACTIVE" -eq 1 ] || return 0
-    printf '\n按回车关闭本窗口...'
+    printf '\n按回车关闭本窗口 / Press Return to close...'
     read -r _ || true
 }
 
@@ -66,17 +66,17 @@ MAICA ChatSubmod - macOS 安装脚本
   ./macosx_install/mac_install.command [选项]
 
 选项:
-  --app PATH       指定 .app(脚本会先自动寻找)
+  --app PATH       指定 .app(默认仅自动寻找 DDLC.app)
   --game PATH      指定游戏根目录, 覆盖自动推断
   --shim-only      只安装运行库补丁(适合已经装好子模组、只想补依赖的情况)
   -y, --yes        不询问, 直接执行
-  --resign         修改后强制执行 ad-hoc 重签
-  --no-resign      不重签
+  --resign         修改后执行本地 ad-hoc 重签并验证，会替换原签名
+  --no-resign      不重签(默认，--yes 也不会开启重签)
   -h, --help       显示本帮助
 
 说明:
   - 本脚本不会删除任何文件, 只会写入/覆盖同名文件。
-  - 修改 .app 会使原有代码签名失效; 检测到签名时脚本会询问是否重签。
+  - 修改 .app 可能使原签名失效。请先备份，重签无法恢复开发者身份或公证。
 EOF
 }
 
@@ -85,11 +85,13 @@ normalize_path() {
     local p
     p="$1"
     p=${p%$'\r'}
+    p=${p% }
     p=${p#\"}
     p=${p%\"}
     p=${p#\'}
     p=${p%\'}
     p=${p//\\ / }
+    [ "$p" = "/" ] || p=${p%/}
     printf '%s' "$p"
 }
 
@@ -149,8 +151,8 @@ CANDIDATES=""
 add_candidate() {
     local app
     app="$1"
-    case "$CANDIDATES" in
-        *"$app"$'\n'*) return 0 ;;
+    case $'\n'"$CANDIDATES" in
+        *$'\n'"$app"$'\n'*) return 0 ;;
     esac
     CANDIDATES="${CANDIDATES}${app}"$'\n'
 }
@@ -159,19 +161,16 @@ collect_candidates() {
     local dir app
     for dir in "$PKG_DIR" "$PKG_DIR/.." "$PKG_DIR/../.." "$HOME/Applications" "/Applications"; do
         [ -d "$dir" ] || continue
-        for app in "$dir"/*.app; do
-            [ -d "$app" ] || continue
-            is_game_app "$app" || continue
-            case "$(basename "$app")" in
-                *MAS*|*mas*|*Monika*|*monika*|*Doki*|*doki*) add_candidate "$app" ;;
-            esac
-        done
+        app="$dir/DDLC.app"
+        is_game_app "$app" || continue
+        app=$(cd "$app" && pwd -P) || continue
+        add_candidate "$app"
     done
 }
 
 prompt_app_path() {
     local input
-    say "请把 MAS 的 .app 拖进本窗口, 然后回车(也可以直接输入路径):"
+    say "请拖入已安装 MAS 的 .app 并回车 / Drag the .app containing MAS here and press Return."
     read -r input || true
     input=$(normalize_path "$input")
     [ -n "$input" ] || die "没有提供 .app 路径"
@@ -185,7 +184,7 @@ choose_app() {
     [ -n "$count" ] || count=0
 
     if [ "$count" -eq 0 ]; then
-        warn "没有在常见位置找到 MAS 的 .app"
+        warn "没有自动找到 DDLC.app / Could not find DDLC.app"
         prompt_app_path
         return 0
     fi
@@ -203,7 +202,7 @@ choose_app() {
         printf '  %d) %s\n' "$i" "$line"
     done
 
-    printf '请选择序号(直接回车取消): '
+    printf '请选择序号 / Choose a number (Return to cancel): '
     read -r choice || true
     [ -n "$choice" ] || { say "已取消."; exit 2; }
 
@@ -335,39 +334,10 @@ app_is_signed() {
     codesign -dv "$1" >/dev/null 2>&1
 }
 
-handle_signature() {
-    local app
-    app="$1"
-
-    if ! app_is_signed "$app"; then
-        say "未检测到代码签名, 无需重签."
-        return 0
-    fi
-
-    warn "该 .app 带有代码签名, 写入内容后原签名会失效."
-
-    if [ "$RESIGN_MODE" = "no" ]; then
-        say "按 --no-resign 跳过重签. 若启动报错, 手动执行:"
-        say "    codesign --force --deep --sign - \"$app\""
-        return 0
-    fi
-
-    if [ "$RESIGN_MODE" = "ask" ]; then
-        if ! confirm "现在做 ad-hoc 重签吗? (会去掉公证信息, 但本机可以运行)" y; then
-            say "已跳过重签. 若启动报错, 手动执行:"
-            say "    codesign --force --deep --sign - \"$app\""
-            return 0
-        fi
-    fi
-
-    step "重签: codesign --force --deep --sign - ..."
-    if codesign --force --deep --sign - "$app" >/dev/null 2>&1; then
-        say "  重签完成."
-    else
-        warn "重签失败. 手动执行: codesign --force --deep --sign - \"$app\""
-    fi
-
-    return 0
+resign_app() {
+    step "本地重签并验证 / Signing and verifying the app locally"
+    codesign --force --sign - "$1" || return 1
+    codesign --verify --deep --strict --verbose=2 "$1"
 }
 
 main() {
@@ -444,7 +414,7 @@ main() {
     is_game_app "$APP" || die "$APP 看起来不是一个 Ren'Py 游戏 .app(缺少 Contents/MacOS 或 game)"
 
     APP=$(cd "$APP" && pwd) || die "无法进入 $APP"
-    say "目标 .app: $APP"
+    say "目标 .app / Target app: $APP"
 
     # ---- 定位游戏根目录 ----
     if [ -z "$GAME_BASE" ]; then
@@ -478,6 +448,13 @@ main() {
         [ -w "$GAME_BASE" ] || die "没有写入权限: $GAME_BASE"
     fi
 
+    if [ "$RESIGN_MODE" = "yes" ]; then
+        command -v codesign >/dev/null 2>&1 || die "--resign requires codesign."
+        warn "将替换原签名，无法恢复公证 / Local signing replaces the original signature and cannot restore notarization."
+    elif app_is_signed "$APP"; then
+        warn "修改可能使原签名失效，默认不重签 / Installation may invalidate the signature. The app will not be re-signed."
+    fi
+
     # ---- 摘要 ----
     say ""
     say "即将执行:"
@@ -489,7 +466,7 @@ main() {
     say "  2) 把运行库补丁写入 $LIB_DIR"
     say ""
 
-    confirm "继续安装吗?" y || { say "已取消."; exit 2; }
+    confirm "已备份并确认目标是 MAS，继续安装吗? / Backed up and confirmed the target contains MAS? Install?" n || { say "已取消."; exit 2; }
 
     # ---- 执行 ----
     if [ "$SHIM_ONLY" -eq 0 ]; then
@@ -498,15 +475,12 @@ main() {
 
     install_shims "$LIB_DIR" || die "安装运行库补丁失败."
 
-    handle_signature "$APP"
+    if [ "$RESIGN_MODE" = "yes" ]; then
+        resign_app "$APP" || die "文件已复制，签名或验证失败 / Files copied, but signing or verification failed."
+    fi
 
     say ""
-    say "完成. 启动游戏后可在 Console 中验证:"
-    say "    import Cookie, cgi, hmac"
-    say "    Cookie.__file__"
-    say "输出应指向 $LIB_DIR/Cookie.py"
-    say ""
-    say "如果启动时提示应用已损坏: xattr -cr \"$APP\", 再执行 codesign --force --deep --sign - \"$APP\""
+    say "文件已安装 / Files installed. See mac_install_en.md or mac_install_zh.md for verification."
 
     pause_if_interactive
     return 0

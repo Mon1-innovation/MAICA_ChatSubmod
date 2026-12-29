@@ -861,14 +861,15 @@ def test_a_connection_entrypoints_wait_for_shutdown_and_block_mutation():
     )
 
 
-def test_version_disable_is_sticky_and_certifi_fallback_is_conditional():
+def test_version_disable_is_sticky_and_certifi_failure_does_not_downgrade_tls():
     api = source("game/Submods/MAICA_ChatSubmod/api.rpy")
     startup = function_body(api, r"start_maica")
     version_guard = function_body(api, r"check_accessibility")
     provider_refresh = function_body(api, r"refresh_provider_list")
 
     assert "13408" not in api
-    assert re.search(r"if not store\.mas_can_import\.certifi\(\):\s*maica_set_plain_provider\(\)", startup)
+    assert "if not store.mas_can_import.certifi():" in startup
+    assert "maica_set_plain_provider" not in startup
     assert "check_accessibility()" in startup
     assert re.search(
         r"disable\(\s*.*?VERSION_OLD\s*,\s*sticky\s*=\s*True",
@@ -1852,8 +1853,9 @@ def test_g_v18_migration_runs_before_persistent_upload():
         return int(priority.group(1)) if priority else 0
 
     migration_priority = ch30_preloop_priority(api, "maica_migration")
+    startup_priority = ch30_preloop_priority(api, "start_maica")
     upload_priority = ch30_preloop_priority(header, "_upload_persistent_dict")
-    assert migration_priority < upload_priority
+    assert migration_priority < startup_priority < upload_priority
 
 
 def test_g_chat_addition_input_does_not_keep_the_legacy_50_character_limit():

@@ -11,14 +11,15 @@ WINDOWS = SUBMOD / "magick.exe"
 LINUX = SUBMOD / "magick"
 MAC = SUBMOD / "macosx" / "magick"
 INSTALLER = Path("macosx_install/mac_install.command")
-GUIDE = Path("macosx_install/mac_install.md")
+GUIDE_ZH = Path("macosx_install/mac_install_zh.md")
+GUIDE_EN = Path("macosx_install/mac_install_en.md")
 EXECUTABLES = {LINUX, MAC, INSTALLER}
 
 
 def package(version, platform):
     mac = platform == "macosx"
     roots = ["characters", "game"] + (["Contents", "macosx_install"] if mac else ["lib"])
-    required = (MAC, INSTALLER, GUIDE) if mac else (WINDOWS, LINUX)
+    required = (MAC, INSTALLER, GUIDE_ZH, GUIDE_EN) if mac else (WINDOWS, LINUX)
     for root in roots:
         if not Path(root).is_dir():
             raise FileNotFoundError(f"Missing release directory: {root}")

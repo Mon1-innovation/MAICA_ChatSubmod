@@ -1,7 +1,15 @@
 init python:
     def maica_upload_new_image():
-        import file_selector
-        image = file_selector.select_file()
+        try:
+            import file_selector
+            image = file_selector.select_file(title=renpy.substitute(_("Upload new image")))
+        except Exception as e:
+            store.mas_submod_utils.submod_log.error("MAICA: Image explorer failed: {}".format(e))
+            if renpy.linux:
+                renpy.notify(_("MAICA: Failed opening image explorer. Check if zenity or kdialog installed"))
+            else:
+                renpy.notify(_("MAICA: Failed opening image explorer"))
+            return
         if image:
             try:
                 store.maica.upload_vista_image(image)

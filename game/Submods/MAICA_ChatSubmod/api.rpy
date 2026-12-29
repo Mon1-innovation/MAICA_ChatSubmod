@@ -610,19 +610,21 @@ init 5 python in maica:
 
         return maica_setting_pane_cache
 
-    def maica_set_plain_provider():
-        store.persistent.maica_setting_dict['provider_id'] = 2
-        try:
-            store.maica.maica_instance.provider_id = 2
-        except Exception as e:
-            store.mas_submod_utils.submod_log.error("MAICA: failed to apply fallback provider: {}".format(e))
-
-    @store.mas_submod_utils.functionplugin("ch30_preloop", priority=-100)
-    def start_maica():
-        # 如果从PC迁移到android，切换为plain节点
-        if store.persistent._last_boot_os != "android" and renpy.android:
-            maica_set_plain_provider()
+    def maica_apply_platform_provider():
+        # Switch only the official defaults when moving a save between platforms.
+        settings = store.persistent.maica_setting_dict
+        previous = store.persistent._last_boot_os
+        if renpy.android and previous != "android" and settings["provider_id"] in (1, "1"):
+            settings["provider_id"] = 2
+        elif not renpy.android and previous == "android" and settings["provider_id"] in (2, "2"):
+            settings["provider_id"] = 1
         store.persistent._last_boot_os = "android" if renpy.android else "other"
+        store.maica.maica_instance.provider_id = settings["provider_id"]
+
+    # Run after migrations (-50) and before the first provider request and save upload.
+    @store.mas_submod_utils.functionplugin("ch30_preloop", priority=-40)
+    def start_maica():
+        maica_apply_platform_provider()
 
         store.maica.maica_instance.vista_manager.cache_path = os.path.normpath(os.path.join(renpy.config.basedir, "game", "Submods", "MAICA_ChatSubmod", "vista_cache"))
         store.maica.prepare_image_previews()
@@ -637,9 +639,9 @@ init 5 python in maica:
         if store.mas_getAPIKey("Maica_Token") != "":
             store.maica.maica_instance.ciphertext = store.mas_getAPIKey("Maica_Token")
 
-        # CertifiFixer runs during init; retry the MAS import check after it.
+        # Retry after CertifiFixer. A failed certificate check must not downgrade TLS.
         if not store.mas_can_import.certifi():
-            maica_set_plain_provider()
+            store.mas_submod_utils.submod_log.warning("MAICA: MAS could not load certifi")
 
         refresh_setting_pane_cache(force_version=True)
 

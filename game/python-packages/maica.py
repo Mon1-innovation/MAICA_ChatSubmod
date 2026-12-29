@@ -1493,7 +1493,12 @@ class MaicaAi(ChatBotInterface):
             )
             connection_timer.daemon = True
             connection_timer.start()
-            ws_client.run_forever()
+            if ws_client.url.lower().startswith("wss://") and self.in_mas:
+                # MAS's embedded OpenSSL may not have a system CA search path.
+                import certifi
+                ws_client.run_forever(sslopt={"ca_certs": certifi.where()})
+            else:
+                ws_client.run_forever()
         except Exception as e:
             import traceback
             if not self._connection_cancelled():

@@ -8,15 +8,18 @@ init -990 python:
         dependencies={"Ignore Translation Conflicts": (None, None), "CertifiFixer": (None, None)},
         settings_pane="maica_setting_pane"
     )
-init -989 python:
-    if store.mas_submod_utils.isSubmodInstalled("Submod Updater Plugin"):
-        store.sup_utils.SubmodUpdater(
-            submod="MAICA Blessland",
-            user_name="Mon1-innovation",
-            repository_name="MAICA_ChatSubmod",
-            update_dir="",
-            attachment_id=0
-        )
+
+# Updater is deprecated for now, mostly because it lacks platform-spec ops.
+
+# init -989 python:
+#     if store.mas_submod_utils.isSubmodInstalled("Submod Updater Plugin"):
+#         store.sup_utils.SubmodUpdater(
+#             submod="MAICA Blessland",
+#             user_name="Mon1-innovation",
+#             repository_name="MAICA_ChatSubmod",
+#             update_dir="",
+#             attachment_id=0
+#         )
 
 default -1499 persistent.maica_setting_dict = {
     "auto_reconnect":True,
@@ -235,7 +238,7 @@ init 10 python:
         "mspire_use_cache":True,
         "log_level":logging.DEBUG,
         "log_conlevel":logging.INFO,
-        "provider_id":1 if renpy.windows else 2,
+        "provider_id":2 if renpy.android else 1,
         "session_len_limit":8192,
         "session_rnds_limit":maica_v13_migration.DEFAULT_SESSION_RNDS_LIMIT,
         "status_update_time":1,

@@ -1480,6 +1480,12 @@ init 998 python:
         )
         persistent._maica_mspire_13004_search_migrated = True
 
+    def migration_1_9_12():
+        # Mac and Linux previously shared Android's plain provider by default.
+        if not renpy.android and (renpy.macintosh or renpy.linux):
+            if persistent.maica_setting_dict.get("provider_id") in (2, "2"):
+                persistent.maica_setting_dict["provider_id"] = 1
+
     def migration_1_8_0():
         maica_v13_migration.migrate_setting_values(
             persistent.maica_setting_dict,
@@ -1863,4 +1869,5 @@ init 998 python:
         ("1.8.13", migration_1_8_13),
         ("1.8.17", migration_1_8_17),
         ("1.8.22", migration_1_8_22),
+        ("1.9.12", migration_1_9_12),
     ]
