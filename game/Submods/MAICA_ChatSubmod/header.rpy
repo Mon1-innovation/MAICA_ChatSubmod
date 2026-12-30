@@ -30,7 +30,7 @@ default -1499 persistent.maica_setting_dict = {
     "savefile_access":True,
     "chat_session":1,
     "console":True,
-    "gen_quality_chk":True,
+    "gen_quality_chk":False,
     "trim_quality_chk":True,
     "input_lang_detect":True,
     "pprt":True
@@ -82,6 +82,7 @@ init 10 python:
     import logging
     import bot_interface
     import maica_savefile
+    import maica_timezone
     import maica_v13_migration
 
     if _maica_repaired_persistent_containers:
@@ -137,55 +138,13 @@ init 10 python:
             return "Asia/Shanghai"
         return "America/Indiana/Vincennes"
 
+    # Reuse the startup result when applying settings or redrawing the selector.
+    _maica_system_timezone = maica_timezone.get_system_timezone(
+        windows=renpy.windows, android=renpy.android
+    )
+
     def maica_get_system_timezone():
-        import os
-        import time
-
-        timezone = os.environ.get("TZ")
-        if timezone and "/" in timezone and not timezone.startswith(":"):
-            return timezone
-
-        for timezone_file in ("/etc/timezone", "/etc/TZ"):
-            try:
-                with open(timezone_file, "r") as timezone_stream:
-                    timezone = timezone_stream.read().strip()
-                if timezone and "/" in timezone:
-                    return timezone
-            except (IOError, OSError):
-                pass
-
-        try:
-            localtime_path = os.path.realpath("/etc/localtime")
-            marker = "zoneinfo" + os.sep
-            if marker in localtime_path:
-                return localtime_path.split(marker, 1)[1].replace(os.sep, "/")
-        except (AttributeError, OSError):
-            pass
-
-        is_dst = time.localtime().tm_isdst > 0
-        offset_seconds = -(time.altzone if is_dst and time.daylight else time.timezone)
-        offset_minutes = int(offset_seconds // 60)
-        # Python 2 has no cross-platform IANA lookup, so use representative zones by offset.
-        fractional_timezones = {
-            -570: "Pacific/Marquesas",
-            -210: "America/St_Johns",
-            -150: "America/St_Johns",
-            210: "Asia/Tehran",
-            270: "Asia/Kabul",
-            330: "Asia/Kolkata",
-            345: "Asia/Kathmandu",
-            390: "Asia/Yangon",
-            525: "Australia/Eucla",
-            570: "Australia/Darwin",
-            630: "Australia/Adelaide",
-            765: "Pacific/Chatham",
-            825: "Pacific/Chatham",
-        }
-        if offset_minutes in fractional_timezones:
-            return fractional_timezones[offset_minutes]
-        if offset_minutes % 60 == 0:
-            return maica_timezone_dict.get(offset_minutes // 60)
-        return None
+        return _maica_system_timezone
 
     if persistent._maica_target_lang_mode is None:
         persistent._maica_target_lang_mode = (
@@ -247,7 +206,7 @@ init 10 python:
         "mpostal_default_reply_time": 360,
         "use_anim_background": True,
         "tz":maica_get_system_timezone(),
-        "gen_quality_chk":True,
+        "gen_quality_chk":False,
         "trim_quality_chk":True,
         "input_lang_detect":True,
         "pprt":True

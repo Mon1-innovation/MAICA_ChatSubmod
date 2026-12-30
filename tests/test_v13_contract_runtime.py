@@ -161,6 +161,66 @@ def test_mspire_13004_migration_changes_legacy_behavior_once():
     assert persistent.maica_setting_dict["mspire_search_type"] == "in_fuzzy_all"
 
 
+@pytest.mark.parametrize("quality_migrated", [False, True])
+def test_1100_migrates_generation_review_and_system_timezone_once(
+    isolated_maica_ai_globals, quality_migrated
+):
+    path = PACKAGE_ROOT.parent / "Submods" / "MAICA_ChatSubmod" / "migrations.rpy"
+    assert '("1.10.0", migration_1_10_0)' in path.read_text(encoding="utf-8")
+    settings = {"gen_quality_chk": True, "trim_quality_chk": False, "tz": "Asia/Shanghai"}
+    persistent = SimpleNamespace(
+        maica_setting_dict=settings,
+        _maica_gen_quality_chk_migrated=quality_migrated,
+        _maica_target_lang_mode="manual",
+        _maica_tz_mode="manual",
+        _maica_system_tz_migrated=False,
+    )
+    ai = maica.MaicaAi("account", "password")
+    ai.gen_quality_chk = True
+    ai.trim_quality_chk = False
+    store = SimpleNamespace(maica=SimpleNamespace(maica_instance=ai))
+    header = path.with_name("header.rpy").read_text(encoding="utf-8")
+    start = header.index("    _maica_system_timezone =")
+    end = header.index("    maica_default_dict =", start)
+    calls = []
+
+    def detect(windows, android):
+        calls.append((windows, android))
+        return "America/Los_Angeles"
+
+    scope = {
+        "persistent": persistent,
+        "renpy": SimpleNamespace(windows=True, android=False),
+        "maica_timezone": SimpleNamespace(get_system_timezone=detect),
+    }
+    exec(textwrap.dedent(header[start:end]), scope)
+    store.maica_get_system_timezone = scope["maica_get_system_timezone"]
+    store.maica_select_timezone = scope["maica_select_timezone"]
+    migrate = load_rpy_python_function(
+        path, "migration_1_10_0", {"persistent": persistent, "store": store}
+    )
+
+    migrate()
+    assert persistent._maica_tz_mode == "system"
+    assert persistent._maica_target_lang_mode == "manual"
+    params = ai.build_setting_config()["chat_params"]
+    assert settings["tz"] == params["tz"] == "America/Los_Angeles"
+    assert settings["gen_quality_chk"] is params["gen_quality_chk"] is quality_migrated
+    assert settings["trim_quality_chk"] is params["trim_quality_chk"] is False
+
+    # Development builds rerun the current migration on every launch.
+    settings["gen_quality_chk"] = ai.gen_quality_chk = True
+    store.maica_select_timezone("Asia/Tokyo", "manual")
+    ai.tz = settings["tz"]
+    migrate()
+    scope["maica_refresh_automatic_settings"](settings)
+    assert calls == [(True, False)]
+    assert persistent._maica_tz_mode == "manual"
+    params = ai.build_setting_config()["chat_params"]
+    assert settings["tz"] == params["tz"] == "Asia/Tokyo"
+    assert settings["gen_quality_chk"] is params["gen_quality_chk"] is True
+
+
 class NullLogger:
     def debug(self, *args, **kwargs):
         pass
@@ -2986,14 +3046,17 @@ def test_setting_payload_does_not_inject_advanced_defaults(
 
 
 @pytest.mark.parametrize("gen_enabled", [False, True])
-def test_trim_quality_check_defaults_on_and_is_independent_of_generation_review(
+def test_quality_check_defaults_and_independent_overrides(
     isolated_maica_ai_globals, gen_enabled,
 ):
     ai = maica.MaicaAi("account", "password")
-    ai.gen_quality_chk = gen_enabled
+    defaults = ai.build_setting_config()["chat_params"]
+    assert ai.default_setting["gen_quality_chk"] is False
     assert ai.default_setting["trim_quality_chk"] is True
-    assert ai.build_setting_config()["chat_params"]["trim_quality_chk"] is True
+    assert defaults["gen_quality_chk"] is False
+    assert defaults["trim_quality_chk"] is True
 
+    ai.gen_quality_chk = gen_enabled
     for enabled in (False, True):
         ai.trim_quality_chk = enabled
         ai.modelconfig = {"trim_quality_chk": not enabled}

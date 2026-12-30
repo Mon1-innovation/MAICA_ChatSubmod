@@ -978,17 +978,20 @@ def test_b_canonical_default_owner_exists(new):
     assert default_owner_exists(header, new), "default owner missing: {}".format(new)
 
 
-def test_b_connection_recovery_defaults_are_enabled_without_overwriting_saved_values():
+def test_b_frontend_defaults_before_merging_saved_settings():
     header = source("game/Submods/MAICA_ChatSubmod/header.rpy")
     persistent_defaults = literal_dict(header, "persistent.maica_setting_dict")
-    canonical_defaults = block_after(header, r"maica_default_dict\s*=", 250)
+    canonical_defaults = re.search(r"maica_default_dict\s*=\s*\{([^}]*)\}", header)
+    assert canonical_defaults
 
-    for key in ("auto_reconnect", "auto_resume"):
-        assert persistent_defaults[key] is True
-        assert re.search(
-            r"['\"]{}['\"]\s*:\s*True".format(key),
-            canonical_defaults,
-        )
+    for key, expected in (
+        ("auto_reconnect", True),
+        ("auto_resume", True),
+        ("gen_quality_chk", False),
+        ("trim_quality_chk", True),
+    ):
+        assert persistent_defaults[key] is expected
+        assert_key_default(canonical_defaults.group(1), key, str(expected) + r"\b")
 
     assert "maica_default_dict.update(persistent.maica_setting_dict)" in header
 

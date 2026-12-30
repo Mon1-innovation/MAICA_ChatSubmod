@@ -338,7 +338,7 @@ class MaicaAi(ChatBotInterface):
             "esearch_llm_concl": True,
             "frequency_penalty": 0.44,
             "gen_enforce_lang": True,
-            "gen_quality_chk": True,
+            "gen_quality_chk": self.gen_quality_chk,
             "trim_quality_chk": self.trim_quality_chk,
             "max_tokens": 1600,
             "mf_const_sf_access": 0,

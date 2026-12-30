@@ -4,6 +4,8 @@ default persistent._maica_successful_chat_count = 0
 default persistent._maica_main_changed_dialogue_count = 0
 default persistent._maica_main_not_exist_dialogue_count = 0
 default persistent._maica_mspire_13004_search_migrated = False
+default persistent._maica_gen_quality_chk_migrated = False
+default persistent._maica_system_tz_migrated = False
 
 init 998 python:
     import copy
@@ -1486,6 +1488,21 @@ init 998 python:
             if persistent.maica_setting_dict.get("provider_id") in (2, "2"):
                 persistent.maica_setting_dict["provider_id"] = 1
 
+    def migration_1_10_0():
+        # Development builds replay migrations. Keep each change independent.
+        # init already applied the saved settings, so update the live client too.
+        if not persistent._maica_gen_quality_chk_migrated:
+            persistent.maica_setting_dict["gen_quality_chk"] = False
+            store.maica.maica_instance.gen_quality_chk = False
+            persistent._maica_gen_quality_chk_migrated = True
+
+        if not persistent._maica_system_tz_migrated:
+            # Older saves can mark a default zone as manual.
+            timezone = store.maica_get_system_timezone()
+            store.maica_select_timezone(timezone, "system")
+            store.maica.maica_instance.tz = timezone
+            persistent._maica_system_tz_migrated = True
+
     def migration_1_8_0():
         maica_v13_migration.migrate_setting_values(
             persistent.maica_setting_dict,
@@ -1870,4 +1887,5 @@ init 998 python:
         ("1.8.17", migration_1_8_17),
         ("1.8.22", migration_1_8_22),
         ("1.9.12", migration_1_9_12),
+        ("1.10.0", migration_1_10_0),
     ]
