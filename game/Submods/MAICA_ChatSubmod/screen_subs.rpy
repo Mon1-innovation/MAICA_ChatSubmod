@@ -1,5 +1,10 @@
 init python:
 
+    def maica_paste_entry(input_value):
+        content = pygame.scrap.get(pygame.SCRAP_TEXT) or pygame.scrap.get(pygame.SCRAP_TEXT)
+        if content:
+            input_value.set_text(bot_interface.to_unicode(content).strip())
+
     def maica_hide_quality_chibi():
         renpy.hide("chibi_peek")
         renpy.transition(moveoutleft, layer="master")
@@ -102,10 +107,9 @@ screen maica_gen_quality_chk_notify(prob = 1.0):
     timer 5.0 action Function(maica_hide_quality_chibi)
 
 screen maica_log():
-    python:
-        maica_log = store.maica.update_info
-        if maica_log.get("content") and maica_log.get("version", 0) > persistent._maica_updatelog_version_seen:
-            persistent._maica_updatelog_version_seen = maica_log["version"]
+    $ maica_log = store.maica.update_info
+    if maica_log.get("content") and maica_log.get("version", 0) > persistent._maica_updatelog_version_seen:
+        on "show" action SetField(persistent, "_maica_updatelog_version_seen", maica_log["version"])
 
     modal True
     zorder 92
@@ -612,106 +616,81 @@ screen maica_login_input(message, returnto, ok_action = Hide("maica_login_input"
     use maica_chat_setter_small_frame(message, ok_action):
         input default "" value VariableInputValue(returnto) length 64
 
-screen maica_addition_input(addition="", edittarget=None):
+
+screen maica_entry_field(input_value):
+    hbox:
+        xfill True
+        hbox:
+            xalign 0.0
+            input value input_value
+        hbox:
+            xalign 0.9
+            yalign 0.5
+            if not input_value.get_text():
+                textbutton _("Paste{#maica_host_paste}"):
+                    style "mas_button_simple"
+                    action Function(maica_paste_entry, input_value)
+            else:
+                textbutton _("Clear{#mas_apikeys}"):
+                    style "mas_button_simple"
+                    action Function(input_value.set_text, "")
+
+
+# Show can predict both Add and Edit before either is clicked. Keep drafts on the screen.
+screen maica_addition_input(edit_index=None):
+    $ additions = persistent.mas_player_additions
+    default edittarget = additions[edit_index] if edit_index is not None else None
+    default draft = edittarget or ""
+
     python:
-        if persistent._mas_player_addition is None:
-            persistent._mas_player_addition = addition
-        def apply(edittarget):
+        def apply(draft, edit_index, edittarget):
+            additions = persistent.mas_player_additions
             addition = maica_validate_player_addition(
-                persistent._mas_player_addition,
-                persistent.mas_player_additions,
-                edittarget,
-                prefix_player=edittarget is None
+                draft, additions, edittarget, prefix_player=edittarget is None
             )
             if addition is None:
                 return
-            if edittarget in persistent.mas_player_additions:
-                persistent.mas_player_additions[persistent.mas_player_additions.index(edittarget)] = addition
+            if edit_index is None:
+                additions.append(addition)
             else:
-                persistent.mas_player_additions.append(addition)
+                additions[edit_index] = addition
             renpy.notify(_("MAICA: Input saved"))
-            del persistent._mas_player_addition
-        def paste(content=None):
-            if not content:
-                content = (pygame.scrap.get(pygame.SCRAP_TEXT).strip() or pygame.scrap.get(pygame.SCRAP_TEXT).strip())
-            if content:
-                persistent._mas_player_addition = content
-        def clear():
-            persistent._mas_player_addition = ''
 
     modal True
     zorder 92
 
-    use maica_setter_medium_frame(title=renpy.substitute(_("Enter MFocus info")), ok_action=[Function(apply, edittarget), Hide("maica_addition_input")], cancel_action=[SetField(persistent, "_mas_player_addition", None), Hide("maica_addition_input")]):
-        hbox:
-            xfill True
-            hbox:
-                xalign 0.0
-                input default addition value FieldInputValue(persistent, "_mas_player_addition")
-            hbox:
-                xalign 0.9
-                yalign 0.5
-                if not persistent._mas_player_addition:
-                    textbutton _("Paste{#maica_host_paste}"):
-                        style "mas_button_simple"
-                        action Function(paste)
-                else:
-                    textbutton _("Clear{#mas_apikeys}"):
-                        style "mas_button_simple"
-                        action Function(clear)
+    $ ok_action = [Function(apply, draft, edit_index, edittarget), Hide("maica_addition_input")]
+    use maica_setter_medium_frame(title=renpy.substitute(_("Enter MFocus info")), ok_action=ok_action, cancel_action=Hide("maica_addition_input")):
+        use maica_entry_field(ScreenVariableInputValue("draft"))
 
-screen maica_mspire_input(addition="", edittarget=None):
+
+screen maica_mspire_input(edit_index=None):
+    $ categories = persistent.maica_setting_dict["mspire_category"]
+    default draft = categories[edit_index] if edit_index is not None else ""
+
     python:
-        if persistent._mas_player_addition is None:
-            persistent._mas_player_addition = addition
-        def apply(edittarget):
-            addition = persistent._mas_player_addition
-            if not persistent._mas_player_addition.strip:
+        def apply(draft, edit_index):
+            categories = persistent.maica_setting_dict["mspire_category"]
+            addition = draft.strip()
+            if not addition or addition in categories:
                 return
-            if addition in persistent.maica_setting_dict["mspire_category"]:
-                return
-            if edittarget:
-                persistent.maica_setting_dict["mspire_category"][persistent.maica_setting_dict["mspire_category"].index(edittarget)] = addition
+            if edit_index is None:
+                categories.append(addition)
             else:
-                persistent.maica_setting_dict["mspire_category"].append(addition)
-            del persistent._mas_player_addition
-        def paste(content=None):
-            if not content:
-                content = (pygame.scrap.get(pygame.SCRAP_TEXT).strip() or pygame.scrap.get(pygame.SCRAP_TEXT).strip())
-            if content:
-                persistent._mas_player_addition = content
-        def clear():
-            persistent._mas_player_addition = ''
+                categories[edit_index] = addition
 
     modal True
     zorder 92
 
-    use maica_setter_medium_frame(title=_("Enter MSpire topic"), ok_action=[Function(apply, edittarget), Hide("maica_mspire_input")], cancel_action=[SetField(persistent, "_mas_player_addition", None), Hide("maica_mspire_input")]):
-        hbox:
-            xfill True
-            hbox:
-                xalign 0.0
-                input default addition value FieldInputValue(persistent, "_mas_player_addition")
-            hbox:
-                xalign 0.9
-                yalign 0.5
-                if not persistent._mas_player_addition:
-                    textbutton _("Paste{#maica_host_paste}"):
-                        style "mas_button_simple"
-                        action Function(paste)
-                else:
-                    textbutton _("Clear{#mas_apikeys}"):
-                        style "mas_button_simple"
-                        action Function(clear)
+    $ ok_action = [Function(apply, draft, edit_index), Hide("maica_mspire_input")]
+    use maica_setter_medium_frame(title=_("Enter MSpire topic"), ok_action=ok_action, cancel_action=Hide("maica_mspire_input")):
+        use maica_entry_field(ScreenVariableInputValue("draft"))
 
-screen maica_location_input(addition="", edittarget=None):
+
+screen maica_location_input(addition=""):
+    default draft = addition or ""
+
     python:
-        if persistent.mas_geolocation == None:
-            persistent.mas_geolocation = ""
-        if persistent._mas_geolocation == None:
-            persistent._mas_geolocation = persistent.mas_geolocation
-        def cancel():
-            persistent.mas_geolocation = persistent._mas_geolocation
         def verify(position):
             res = store.maica.maica_instance.verify_legality("geolocation", position)
             coordinates = store.maica.maica_instance.extract_legality_coordinates(res)
@@ -727,23 +706,24 @@ screen maica_location_input(addition="", edittarget=None):
     modal True
     zorder 92
 
-    use maica_setter_medium_frame(title=_("Please input your geolocation"), ok_action=[SetField(persistent ,"_mas_geolocation", None), Hide("maica_location_input")], cancel_action=[Function(cancel), SetField(persistent ,"_mas_geolocation", None), Hide("maica_location_input")]):
+    $ ok_action = [SetField(persistent, "mas_geolocation", draft), Hide("maica_location_input")]
+    use maica_setter_medium_frame(title=_("Please input your geolocation"), ok_action=ok_action, cancel_action=Hide("maica_location_input")):
         hbox:
             xfill True
             hbox:
                 xalign 0.0
-                input default addition value FieldInputValue(persistent, "mas_geolocation")
+                input value ScreenVariableInputValue("draft")
             hbox:
                 xalign 0.9
                 yalign 0.5
                 textbutton _("Verify"):
                     style "mas_button_simple"
-                    action Function(verify, persistent.mas_geolocation)
+                    action Function(verify, draft)
 
 screen maica_addition_setting():
     default selected_indices = set()
     $ additions = persistent.mas_player_additions
-    $ selected_item = maica_selected_item(additions, selected_indices)
+    $ selected_index = maica_selected_index(additions, selected_indices)
 
     modal True
     zorder 92
@@ -768,9 +748,9 @@ screen maica_addition_setting():
 
             textbutton _("Edit item"):
                 action [
-                    SensitiveIf(selected_item is not None),
+                    SensitiveIf(selected_index is not None),
                     SetScreenVariable("selected_indices", set()),
-                    Show("maica_addition_input", addition=selected_item, edittarget=selected_item)
+                    Show("maica_addition_input", edit_index=selected_index)
                 ]
 
             textbutton _("Add item"):
@@ -783,7 +763,7 @@ screen maica_addition_setting():
 screen maica_mspire_category_setting():
     default selected_indices = set()
     $ categories = persistent.maica_setting_dict["mspire_category"]
-    $ selected_item = maica_selected_item(categories, selected_indices)
+    $ selected_index = maica_selected_index(categories, selected_indices)
 
     modal True
     zorder 92
@@ -808,9 +788,9 @@ screen maica_mspire_category_setting():
 
             textbutton _("Edit item"):
                 action [
-                    SensitiveIf(selected_item is not None),
+                    SensitiveIf(selected_index is not None),
                     SetScreenVariable("selected_indices", set()),
-                    Show("maica_mspire_input", addition=selected_item, edittarget=selected_item)
+                    Show("maica_mspire_input", edit_index=selected_index)
                 ]
 
             textbutton _("Add item"):

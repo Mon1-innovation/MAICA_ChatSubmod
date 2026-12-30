@@ -184,23 +184,14 @@ init -1:
             else:
                 unit = renpy.substitute(_("seconds"))
 
-            str_var = '_' + var
-            if str_var not in s_dict:
-                s_dict[str_var] = str(s_dict[var])
-            if isinstance(max, float):
-                isfloat = True
-            else:
-                isfloat = False
-            def apply_var(var, min, max, isfloat, s_dict):
-                str_var = '_' + var
-                if s_dict[str_var] == "":
+            isfloat = isinstance(max, float)
+
+            def apply_var(var, min, max, isfloat, s_dict, draft):
+                if draft == "":
                     renpy.hide_screen("maica_chat_setter")
                     return
                 try:
-                    if isfloat:
-                        value_var = float(s_dict[str_var])
-                    else:
-                        value_var = int(s_dict[str_var])
+                    value_var = float(draft) if isfloat else int(draft)
                     if not min <= value_var <= max:
                         # renpy.call_screen("maica_common_debugger", str(min)+str(value_var)+str(max))
                         raise Exception("Value out of bound")
@@ -209,21 +200,19 @@ init -1:
                     renpy.hide_screen("maica_chat_setter")
                 except Exception:
                     renpy.show_screen("maica_chat_setter_warn")
-                finally:
 
-                    del s_dict[str_var]
-
+        default draft = str(s_dict[var])
         modal True
         zorder 95
 
         style_prefix "confirm"
 
         $ setter_title = renpy.substitute(_("Enter {} ({}-{}{}):")).format(expl, min, max, unit)
-        use maica_chat_setter_small_frame(title=setter_title, ok_action=Function(apply_var, var, min, max, isfloat, s_dict), cancel_action=Hide("maica_chat_setter")):
+        $ ok_action = Function(apply_var, var, min, max, isfloat, s_dict, draft)
+        use maica_chat_setter_small_frame(title=setter_title, ok_action=ok_action, cancel_action=Hide("maica_chat_setter")):
             hbox:
                 input:
-                    default str(s_dict[str_var])
-                    value DictInputValue(s_dict, str_var)
+                    value ScreenVariableInputValue("draft")
                     length 9
                     allow ("0123456789" + "." if isfloat else "")
 

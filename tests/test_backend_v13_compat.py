@@ -693,6 +693,7 @@ def test_rss_setup_is_deferred_to_optional_update_initialization():
     assert update_init.index("    import bot_interface") < update_init.index("    try:")
     screen = named_screen(source("game/Submods/MAICA_ChatSubmod/screen_subs.rpy"), "maica_log")
     assert 'maica_log.get("content") and maica_log.get("version", 0) > persistent._maica_updatelog_version_seen' in screen
+    assert 'on "show" action SetField(persistent, "_maica_updatelog_version_seen"' in screen
     assert 'OpenURL("https://forum.monika.love/d/3954")' in screen
 
 
@@ -1613,11 +1614,8 @@ def test_e_memory_template_preserves_backend_player_name_placeholder():
         source("game/Submods/MAICA_ChatSubmod/screen_subs.rpy"),
         "maica_addition_input",
     )
-    assert re.search(
-        r"if\s+persistent\._mas_player_addition\s+is\s+None\s*:\s*"
-        r"persistent\._mas_player_addition\s*=\s*addition",
-        addition_input,
-    )
+    assert "default edittarget = additions[edit_index] if edit_index is not None else None" in addition_input
+    assert 'default draft = edittarget or ""' in addition_input
     assert re.search(r"prefix_player\s*=\s*edittarget\s+is\s+None", addition_input)
 
 
@@ -1696,6 +1694,44 @@ def test_e_list_setting_selection_is_screen_local_and_index_based():
         assert re.search(r"for\s+index\s*,\s*item\s+in\s+enumerate\s*\(", setting_screen)
         assert re.search(r"ToggleSetMembership\s*\(\s*selected_indices\s*,\s*index\s*\)", setting_screen)
         assert re.search(r"Function\s*\(\s*maica_delete_selected_items\s*,", setting_screen)
+
+
+@pytest.mark.parametrize("settings, editor, items", [
+    ("maica_addition_setting", "maica_addition_input", "additions"),
+    ("maica_mspire_category_setting", "maica_mspire_input", "categories"),
+])
+def test_e_list_edit_opens_selected_row_and_add_opens_a_fresh_draft(settings, editor, items):
+    screen = source("game/Submods/MAICA_ChatSubmod/screen_subs.rpy")
+    controls = named_screen(screen, settings)
+    edit, add = controls.split('textbutton _("Edit item"):', 1)[1].split('textbutton _("Add item"):', 1)
+    assert f'Show("{editor}", edit_index=selected_index)' in edit
+    assert f'Show("{editor}")' in add
+
+    # Ren'Py can evaluate either Show action during prediction, before the click.
+    dialog = named_screen(screen, editor)
+    assert f"screen {editor}(edit_index=None)" in dialog
+    assert "_mas_player_addition" not in dialog
+    assert 'use maica_entry_field(ScreenVariableInputValue("draft"))' in dialog
+    assert f"{items}[edit_index] = addition" in dialog
+    assert f"{items}.append(addition)" in dialog
+    if editor == "maica_mspire_input":
+        assert 'default draft = categories[edit_index] if edit_index is not None else ""' in dialog
+        assert "addition = draft.strip()" in dialog
+
+
+def test_e_location_and_numeric_inputs_only_commit_on_confirmation():
+    screen = source("game/Submods/MAICA_ChatSubmod/screen_subs.rpy")
+    location = named_screen(screen, "maica_location_input")
+    assert "_mas_geolocation" not in location
+    assert 'input value ScreenVariableInputValue("draft")' in location
+    assert "Function(verify, draft)" in location
+    assert 'SetField(persistent, "mas_geolocation", draft)' in location
+
+    templates = source("game/Submods/MAICA_ChatSubmod/screen_templates.rpy")
+    setter = templates.split("screen maica_chat_setter(", 1)[1].split("screen maica_chat_setter_warn(", 1)[0]
+    assert "default draft = str(s_dict[var])" in setter
+    assert 'value ScreenVariableInputValue("draft")' in setter
+    assert "s_dict[str_var]" not in setter
 
 
 def test_e_editable_list_items_expand_for_wrapped_text():

@@ -576,13 +576,13 @@ init 10 python:
             bot_interface.RENPY_DIALOGUE_SUBSTITUTIONS
         )
 
-    def maica_selected_item(items, selected_indices):
+    def maica_selected_index(items, selected_indices):
         if len(selected_indices) != 1:
             return None
         index = next(iter(selected_indices))
         if index < 0 or index >= len(items):
             return None
-        return items[index]
+        return index
 
     def maica_delete_selected_items(items, selected_indices):
         items[:] = [item for index, item in enumerate(items) if index not in selected_indices]
