@@ -2,6 +2,10 @@
 
 translate chinese strings:
 
+    old "Failed loading from RSS, check submod_log.log for details."
+    new "RSS加载失败, 查看 submod_log.log 获取原因."
+    old "{u}Try opening in browser{/u}"
+    new "{u}尝试浏览器打开{/u}"
     old "auto | Auto"
     new "auto | 自动"
     # game/Submods/MAICA_ChatSubmod/screen_subs.rpy:209

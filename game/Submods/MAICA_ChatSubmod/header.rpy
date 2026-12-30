@@ -670,63 +670,78 @@ init 10 python:
 
 
     @store.mas_submod_utils.functionplugin("ch30_preloop")
-    def _upload_persistent_dict():
+    def _upload_persistent_dict(only_if_changed=False):
+        ai = store.maica.maica_instance
+        log = store.mas_submod_utils.submod_log
         if not store.maica.savefile_access_marker_exists():
-            store.mas_submod_utils.submod_log.debug("MAICA: Skip savefile upload because savefile_access marker is missing")
+            log.debug("MAICA: Skip savefile upload because savefile_access marker is missing")
+            return
+        if only_if_changed and not ai.savefile_access:
+            return
+        if not ai.ciphertext:
+            log.debug("MAICA: Savefile upload skipped for session {} (no token)".format(ai.chat_session))
             return
 
         import copy
-        d = copy.deepcopy(persistent.__dict__)
-        d['_seen_ever'].clear()
-        d['_mas_event_init_lockdb'].clear()
-        d['_changed'].clear()
-        d['_mas_event_init_lockdb'].clear()
-        d['event_database'].clear()
-        d['farewell_database'].clear()
-        d['greeting_database'].clear()
-        d['_mas_apology_database'].clear()
-        d['_mas_compliments_database'].clear()
-        d['_mas_fun_facts_database'].clear()
-        d['_mas_mood_database'].clear()
-        d['_mas_songs_database'].clear()
-        d['_mas_story_database'].clear()
-        d['_mas_affection_backups'] = None
-        d['greeting_database'].clear()
-        d['greeting_database'].clear()
-        d['greeting_database'].clear()
-        d['greeting_database'].clear()
-        d['greeting_database'].clear()
-        d['greeting_database'].clear()
-        d['greeting_database'].clear()
-        d['mas_playername'] = store.player
-        d.pop('mas_monikaname', None)
-        monika_nickname = maica_savefile.select_monika_nickname(
-            getattr(persistent, '_mas_monika_nickname', None),
-            getattr(store, 'm_name', None)
-        )
-        if monika_nickname is not None:
-            d['mas_monikaname'] = monika_nickname
-        if persistent._mas_player_bday:
-            d['mas_player_bday'] = [persistent._mas_player_bday.year, persistent._mas_player_bday.month, persistent._mas_player_bday.day]
-        d['mas_affection'] = store._mas_getAffection()
-        d['target_lang'] = store.maica.maica_instance.target_lang
-        # sessions 必须序列化为字符串: 后端 session_early 用正则解析该字段
-        # (first_session/current_session_start 的 datetime(...) 等). 若按嵌套
-        # dict 上传, 会被 sanitize_persistent_dict 用 PERSISTENT_UPLOAD_KEYS
-        # 过滤掉全部内层键而变成 {}, 且 datetime/timedelta 不可 JSON 序列化.
-        if getattr(persistent, 'sessions', None) is not None:
-            d['sessions'] = str(persistent.sessions)
-        del d['_preferences']
+        session = ai.chat_session
         try:
+            # Snapshot on the game thread. Never copy the raw history or reuse
+            # derived fields left in persistent by other versions/submods.
+            source = persistent.__dict__
+            derived = (maica_savefile.HISTORY_KEY, "mas_player_bday", "mas_monikaname",
+                       "mas_playername", "mas_affection", "target_lang", "sessions")
+            d = copy.deepcopy({
+                key: source[key] for key in maica_savefile.PERSISTENT_UPLOAD_KEYS
+                if key in source and key not in derived
+            })
+            archives = maica_savefile.read_mas_history(store)
+            if archives is not None:
+                d[maica_savefile.HISTORY_KEY] = archives
+            d['mas_playername'] = store.player
+            monika_nickname = maica_savefile.select_monika_nickname(
+                getattr(persistent, '_mas_monika_nickname', None),
+                getattr(store, 'm_name', None)
+            )
+            if monika_nickname is not None:
+                d['mas_monikaname'] = monika_nickname
+            birthday = getattr(persistent, "_mas_player_bday", None)
+            if birthday is not None:
+                d['mas_player_bday'] = [getattr(birthday, part, None) for part in ("year", "month", "day")]
+            d['mas_affection'] = store._mas_getAffection()
+            d['target_lang'] = store.maica.maica_instance.target_lang
+            # The backend parses datetime(...) from the sessions string.
+            if getattr(persistent, 'sessions', None) is not None:
+                d['sessions'] = str(persistent.sessions)
             d = maica_savefile.sanitize_persistent_dict(d)
+            fingerprint = maica_savefile.savefile_fingerprint(
+                ai.provider_manager.get_api_url(), ai.ciphertext, d
+            )
         except maica_savefile.PlayerAdditionsValidationError as error:
-            store.mas_submod_utils.submod_log.warning(
+            log.warning(
                 "MAICA: Savefile upload cancelled because MFocus information is invalid: {}".format(error)
             )
             renpy.notify(_("MAICA: Savefile upload cancelled because MFocus information is invalid"))
             return
-        res = store.maica.maica_instance.upload_save(d)
-        renpy.notify(_("MAICA: Savefile uploaded successfully") if res.get("success", False) else _("MAICA: Savefile failed to upload"))
+        except Exception as error:
+            log.warning("MAICA: Savefile preparation failed for session {} ({})".format(
+                session, type(error).__name__
+            ))
+            renpy.notify(_("MAICA: Savefile failed to upload"))
+            return
+
+        if only_if_changed and ai.savefile_uploads.get(session) == fingerprint:
+            return
+
+        ai.savefile_uploads.pop(session, None)
+        res = ai.upload_save(d)
+        accepted = res.get("success") is True
+        if accepted:
+            ai.savefile_uploads[session] = fingerprint
+        log.info("MAICA: Savefile session={} access={} accepted={} history={} years={}".format(
+            session, ai.savefile_access, accepted, maica_savefile.HISTORY_KEY in d,
+            len(d.get(maica_savefile.HISTORY_KEY, {}))
+        ))
+        renpy.notify(_("MAICA: Savefile uploaded successfully") if accepted else _("MAICA: Savefile failed to upload"))
 
     def reset_session():
         store.maica.maica_instance.reset_chat_session()
@@ -1297,6 +1312,10 @@ screen maica_setting_pane():
                 # Intentionally disabled until a usable saved token exists.
                 textbutton _("> Connect with current token")
 
+            if pane_cache.get("savefile_access_exists") and ai.is_accessable() and ai.has_token() and not connection_busy:
+                textbutton _("> Upload MAS savefile to session [store.maica.maica_instance.chat_session]"):
+                    action Function(_upload_persistent_dict)
+
             textbutton _("> MAICA params and settings {size=-10}*May need restarting to take effect"):
                 action Show("maica_setting")
 
@@ -1564,7 +1583,7 @@ screen maica_setting():
                 if store.maica.savefile_access_marker_exists():
                     textbutton _("Use persistent file: [persistent.maica_setting_dict.get('savefile_access')]"):
                         action ToggleDict(persistent.maica_setting_dict, "savefile_access", True, False)
-                        hovered SetField(_tooltip, "value", _("Model will ignore savefile data if this is disabled.\n* MAICA Blessland uploads savefile on each restart automatically"))
+                        hovered SetField(_tooltip, "value", _("Model will ignore savefile data if this is disabled.\n* MAICA Blessland uploads savefile on require automatically"))
                         unhovered SetField(_tooltip, "value", _tooltip.default)
                 else:
                     textbutton _("Use persistent file: [persistent.maica_setting_dict.get('savefile_access')]"):

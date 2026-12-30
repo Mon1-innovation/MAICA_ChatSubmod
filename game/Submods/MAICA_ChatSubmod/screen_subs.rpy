@@ -103,15 +103,9 @@ screen maica_gen_quality_chk_notify(prob = 1.0):
 
 screen maica_log():
     python:
-        submods_screen = store.renpy.get_screen("submods", "screens")
         maica_log = store.maica.update_info
-        persistent._maica_updatelog_version_seen = maica_log.get("version", persistent._maica_updatelog_version_seen)
-        if submods_screen:
-            _tooltip = submods_screen.scope.get("tooltip", None)
-        else:
-            _tooltip = None
-        def set_provider(id):
-            persistent.maica_setting_dict["provider_id"] = int(id)
+        if maica_log.get("content") and maica_log.get("version", 0) > persistent._maica_updatelog_version_seen:
+            persistent._maica_updatelog_version_seen = maica_log["version"]
 
     modal True
     zorder 92
@@ -120,12 +114,17 @@ screen maica_log():
         use maica_common_inner_frame():
             style_prefix "console_font"
 
-            use divider_small(maica_escape_display_text(maica_log.get("title")))
-
-            for content in maica_log.get("content") or []:
-                text maica_escape_display_text(content):
+            if maica_log.get("content"):
+                use divider_small(maica_escape_display_text(maica_log.get("title")))
+                for content in maica_log["content"]:
+                    text maica_escape_display_text(content):
+                        size 18
+                    use divider_plain_small()
+            else:
+                text _("Failed loading from RSS, check submod_log.log for details."):
                     size 18
-                use divider_plain_small()
+                textbutton _("{u}Try opening in browser{/u}"):
+                    action OpenURL("https://forum.monika.love/d/3954")
         hbox:
             xpos 10
             style_prefix "confirm"

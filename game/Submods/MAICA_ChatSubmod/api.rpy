@@ -50,12 +50,9 @@ init 5 python in maica:
         maica_rss_provider.set_ua(store.maica_ver)
         update_info = maica_rss_provider.get_log()
     except Exception as e:
-        update_info = {
-            "title": str(e),
-            "content": [],
-            "content_renpysafe": [],
-            "version":0
-    }
+        store.mas_submod_utils.submod_log.debug("MAICA: RSS unavailable ({})".format(type(e).__name__))
+        update_info = {"title": "", "content": [], "version": 0}
+
     class MaicaInputValue(store.InputValue):
         """
         Our subclass of InputValue for internal use

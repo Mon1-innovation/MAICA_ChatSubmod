@@ -691,6 +691,9 @@ def test_rss_setup_is_deferred_to_optional_update_initialization():
     assert "maica_rss_provider.set_ua(store.maica_ver)" in update_init
     assert "except Exception as e:" in update_init
     assert update_init.index("    import bot_interface") < update_init.index("    try:")
+    screen = named_screen(source("game/Submods/MAICA_ChatSubmod/screen_subs.rpy"), "maica_log")
+    assert 'maica_log.get("content") and maica_log.get("version", 0) > persistent._maica_updatelog_version_seen' in screen
+    assert 'OpenURL("https://forum.monika.love/d/3954")' in screen
 
 
 def test_a_frontend_version_comparison_uses_numeric_segments():
@@ -1787,6 +1790,19 @@ def test_g_migration_preserves_additions_backup_and_notice():
 @pytest.mark.parametrize("relative", ("game/Submods/MAICA_ChatSubmod/header.rpy", "game/Submods/MAICA_ChatSubmod/chat.rpy", "game/Submods/MAICA_ChatSubmod/screen_subs.rpy"))
 def test_g_old_1000_character_preprocessor_is_retired(relative):
     assert not re.search(r"(?:maxlen\s*=\s*1000|\[:\s*1000\s*\]|len\s*\([^)]*\)\s*>\s*1000)", source(relative)), relative
+
+
+def test_g_savefile_sync_runs_once_on_regular_chat_entry_and_has_a_manual_action():
+    main = source("game/Submods/MAICA_ChatSubmod/main.rpy")
+    before_input = main.split("label maica_talking(", 1)[1].split("label maica_talking.asking:", 1)[0]
+    assert re.search(
+        r"(?m)^        if not mspire:\n            store\._upload_persistent_dict\(only_if_changed=True\)",
+        before_input,
+    )
+    assert before_input.index("call maica_init_connect") < before_input.index("_upload_persistent_dict")
+    pane = named_screen(source("game/Submods/MAICA_ChatSubmod/header.rpy"), "maica_setting_pane")
+    assert 'pane_cache.get("savefile_access_exists")' in pane
+    assert "action Function(_upload_persistent_dict)" in pane
 
 
 def test_g_persistent_upload_uses_the_field_specific_sanitizer():

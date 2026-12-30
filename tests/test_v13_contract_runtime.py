@@ -1,3 +1,4 @@
+import datetime
 import json
 import logging
 import math
@@ -7,6 +8,7 @@ import textwrap
 import threading
 import urllib.request
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -49,54 +51,25 @@ def load_rpy_python_function(path, name, namespace):
 
 
 def make_persistent_upload_runtime(additions, **persistent_values):
-    class Stub(object):
-        pass
-
     uploaded = []
     notifications = []
     warnings = []
+    logs = []
 
-    persistent = Stub()
-    for name in (
-        "_seen_ever",
-        "_mas_event_init_lockdb",
-        "_changed",
-        "event_database",
-        "farewell_database",
-        "greeting_database",
-        "_mas_apology_database",
-        "_mas_compliments_database",
-        "_mas_fun_facts_database",
-        "_mas_mood_database",
-        "_mas_songs_database",
-        "_mas_story_database",
-    ):
-        setattr(persistent, name, {})
-    persistent._mas_affection_backups = None
-    persistent._preferences = object()
-    persistent._mas_player_bday = None
-    persistent.mas_player_additions = additions
-    for name, value in persistent_values.items():
-        setattr(persistent, name, value)
-
-    ai = Stub()
+    persistent = SimpleNamespace(mas_player_additions=additions, **persistent_values)
+    ai = _make_legality_client()
+    ai.chat_session = 1
+    ai.savefile_access = True
+    ai.savefile_uploads = {}
     ai.target_lang = "en"
     ai.upload_save = lambda payload: uploaded.append(payload) or {"success": True}
-    maica_store = Stub()
-    maica_store.savefile_access_marker_exists = lambda: True
-    maica_store.maica_instance = ai
-    logger = Stub()
-    logger.debug = lambda message: None
-    logger.warning = warnings.append
-    submod_utils = Stub()
-    submod_utils.submod_log = logger
-    store = Stub()
-    store.maica = maica_store
-    store.mas_submod_utils = submod_utils
-    store.player = "Player"
-    store._mas_getAffection = lambda: 42
-    renpy = Stub()
-    renpy.notify = notifications.append
+    logger = SimpleNamespace(debug=logs.append, info=logs.append, warning=warnings.append)
+    store = SimpleNamespace(
+        maica=SimpleNamespace(maica_instance=ai, savefile_access_marker_exists=lambda: True),
+        mas_submod_utils=SimpleNamespace(submod_log=logger),
+        player="Player",
+        _mas_getAffection=lambda: 42,
+    )
 
     upload = load_rpy_python_function(
         PACKAGE_ROOT.parent / "Submods" / "MAICA_ChatSubmod" / "header.rpy",
@@ -105,11 +78,14 @@ def make_persistent_upload_runtime(additions, **persistent_values):
             "_": lambda value: value,
             "maica_savefile": maica_savefile,
             "persistent": persistent,
-            "renpy": renpy,
+            "renpy": SimpleNamespace(notify=notifications.append),
             "store": store,
         },
     )
-    return upload, ai, uploaded, notifications, warnings
+    return SimpleNamespace(
+        upload=upload, ai=ai, store=store, persistent=persistent, uploaded=uploaded,
+        notifications=notifications, warnings=warnings, logs=logs,
+    )
 
 
 def test_development_migration_force_current_is_repeatable():
@@ -1606,6 +1582,7 @@ def test_general_chat_payload_uses_triggers_key():
     payload = _last_json(manager)
     assert payload.get("triggers") == ["trigger"]
     assert "trigger" not in payload
+    assert "savefile" not in payload
 
 
 def test_maica_chat_calls_general_processor_with_triggers_keyword():
@@ -4531,14 +4508,15 @@ def test_savefile_sanitizer_rejects_invalid_player_additions(additions, message)
 
 
 def test_upload_persistent_dict_sends_target_lang_and_preserves_valid_values():
-    upload, ai, uploaded, notifications, warnings = make_persistent_upload_runtime(
+    runtime = make_persistent_upload_runtime(
         ["a" * 1536],
         _mas_monika_nickname="Mika",
         mas_geolocation="中" * 513,
         not_in_the_upload_contract="private",
     )
-    upload()
+    runtime.upload()
 
+    uploaded = runtime.uploaded
     assert len(uploaded) == 1
     assert uploaded[0]["target_lang"] == "en"
     assert uploaded[0]["mas_geolocation"] == "中" * 513
@@ -4547,8 +4525,9 @@ def test_upload_persistent_dict_sends_target_lang_and_preserves_valid_values():
     assert uploaded[0]["mas_monikaname"] == "Mika"
     assert uploaded[0]["mas_affection"] == 42
     assert "not_in_the_upload_contract" not in uploaded[0]
-    assert warnings == []
-    assert notifications == ["MAICA: Savefile uploaded successfully"]
+    assert "_mas_history_archives" not in uploaded[0]
+    assert runtime.warnings == []
+    assert runtime.notifications == ["MAICA: Savefile uploaded successfully"]
 
 
 def test_monika_nickname_upload_prefers_persistent_and_rejects_transient_placeholder():
@@ -4558,17 +4537,267 @@ def test_monika_nickname_upload_prefers_persistent_and_rejects_transient_placeho
         assert maica_savefile.select_monika_nickname(value, "???") is None
 
 
+def add_history_lookup(store, years):
+    store.mas_history = SimpleNamespace(L_FOUND=0, L_NO_YEAR=1, L_NO_KEY=2)
+
+    def lookup(key):
+        return {
+            year: (1, None) if events is None else
+            (0, events[key]) if key in events else (2, None)
+            for year, events in years.items()
+        }
+
+    store.mas_HistLookup_all = lookup
+
+
+def test_holiday_upload_round_trip_and_rollover(monkeypatch, tmp_path):
+    current = {
+        "_mas_d25_spent_d25": True,
+        "_mas_nye_spent_nye": False,
+        "_mas_nye_spent_nyd": False,
+        "_mas_f14_spent_f14": False,
+        "_mas_player_bday_spent_time": False,
+        "_mas_bday_said_happybday": True,
+        "_mas_o31_tt_count": 2,
+    }
+    years = {
+        2022: None, 2023: {"o31.tt.count": 0, "f14.actions.spent_f14": None},
+        2024: {"d25.actions.spent_d25": True, "nye.actions.spent_nye": True,
+               "nye.actions.spent_nyd": True, "o31.tt.count": 3, "private": "secret"},
+        2025: {"d25.actions.spent_d25": False, "player_bday.spent_time": True,
+               "922.actions.said_happybday": True, "f14.actions.spent_f14": False},
+    }
+    runtime = make_persistent_upload_runtime(
+        ["private memory"], _mas_monika_nickname="Mika",
+        _mas_player_bday=datetime.date(2000, 2, 29),
+        _mas_history_archives={1999: {"d25.actions.spent_d25": True}},
+        _mas_history_mhs_data={"private": "secret"},
+        sessions={"first_session": datetime.datetime(2022, 3, 7)}, **current,
+    )
+    add_history_lookup(runtime.store, years)
+    # Exercise the real transport up to the HTTP boundary.
+    del runtime.ai.upload_save
+    monkeypatch.setattr(maica, "basedir", str(tmp_path), raising=False)
+    (tmp_path / "savefile_access").touch()
+    posts = []
+
+    def post(url, **kwargs):
+        assert url == "https://backend.test/api/savefile"
+        posts.append(json.loads(json.dumps(kwargs["json"])))
+        return SimpleNamespace(json=lambda: {"success": True})
+
+    monkeypatch.setattr("requests.post", post)
+    runtime.upload()
+    assert posts[0]["access_token"] == runtime.ai.ciphertext
+    assert posts[0]["chat_session"] == 1
+    data = posts[0]["content"]
+    assert data == {
+        "target_lang": "en", "mas_affection": 42, "mas_playername": "Player",
+        "mas_monikaname": "Mika", "mas_player_bday": [2000, 2, 29],
+        "mas_player_additions": ["private memory"],
+        "sessions": str(runtime.persistent.sessions),
+        "_mas_history_archives": {
+            "2023": {"o31.tt.count": 0},
+            "2024": {"d25.actions.spent_d25": True, "nye.actions.spent_nye": True,
+                     "nye.actions.spent_nyd": True, "o31.tt.count": 3},
+            "2025": years[2025],
+        },
+        **current,
+    }
+    assert data["_mas_history_archives"]["2025"]["d25.actions.spent_d25"] is False
+    assert type(data["_mas_history_archives"]["2023"]["o31.tt.count"]) is int
+    assert "history=True years=3" in runtime.logs[-1]
+
+    runtime.persistent._mas_d25_spent_d25 = False
+    years[2026] = {"d25.actions.spent_d25": True}
+    runtime.upload(only_if_changed=True)
+    assert len(posts) == 2
+    after = posts[1]["content"]
+    assert after["_mas_d25_spent_d25"] is False
+    assert after["_mas_history_archives"]["2026"] == years[2026]
+    assert "2026" not in data["_mas_history_archives"]
+    assert runtime.persistent._mas_history_archives == {1999: {"d25.actions.spent_d25": True}}
+    runtime.persistent.mas_player_additions.append("a new memory")
+    runtime.upload()
+    assert posts[-1]["content"] == dict(after, mas_player_additions=["private memory", "a new memory"])
+    for private in ("2000", "memory", "secret", runtime.ai.ciphertext):
+        assert private not in str(runtime.logs + runtime.warnings)
+
+
+def test_no_history_is_distinct_from_missing_or_failed_lookup():
+    runtime = make_persistent_upload_runtime(
+        [], _mas_d25_spent_d25=False, _mas_o31_tt_count=0,
+        _mas_history_archives={2020: {"d25.actions.spent_d25": True}},
+        _mas_player_bday=None, mas_player_bday=[1990, 1, 1],
+    )
+    runtime.upload()
+    legacy = runtime.uploaded[-1]
+    assert "_mas_history_archives" not in legacy
+    assert "mas_player_bday" not in legacy
+    assert legacy["_mas_d25_spent_d25"] is False
+    assert type(legacy["_mas_o31_tt_count"]) is int and legacy["_mas_o31_tt_count"] == 0
+    add_history_lookup(runtime.store, {2022: None, 2023: {}, 2024: {"d25.actions.spent_d25": None}})
+    runtime.upload(only_if_changed=True)
+    assert runtime.uploaded[-1]["_mas_history_archives"] == {}
+
+    calls = []
+
+    def failing_lookup(key):
+        calls.append(key)
+        if len(calls) == 2:
+            raise RuntimeError("private exception")
+        return {2024: (0, 3 if key == "o31.tt.count" else True)}
+
+    runtime.store.mas_HistLookup_all = failing_lookup
+    runtime.upload(only_if_changed=True)
+    assert len(calls) == 2
+    assert len(runtime.uploaded) == 3
+    assert runtime.uploaded[-1] == legacy
+    assert "private exception" not in str(runtime.logs + runtime.warnings)
+
+
+@pytest.mark.parametrize("archives", [
+    None, [], "{}", {23: {}}, {"2024": "wrong"}, {"２０２４": {}},
+    {"2024": {"o31.tt.count": True}}, {"2024": {"o31.tt.count": -1}},
+    {"2024": {"d25.actions.spent_d25": "false"}},
+])
+def test_bad_history_and_unknown_current_flags_cannot_supply_negative_evidence(archives):
+    assert maica_savefile.sanitize_persistent_dict({
+        "_mas_history_archives": archives, "_mas_bday_said_happybday": None,
+        "_mas_d25_spent_d25": 0, "_mas_nye_spent_nye": "False",
+        "_mas_o31_tt_count": True, "mas_player_bday": [2001, 2, 29],
+        "_mas_f14_spent_f14": False,
+    }) == {"_mas_f14_spent_f14": False}
+
+
+def test_history_has_its_own_allowlist():
+    assert maica_savefile.sanitize_persistent_dict({
+        "_mas_history_archives": {2023: {"sessions": "secret", "mas_playername": "secret",
+                                        "o31.tt.count": 0, "o31.mode.o31": True}},
+        "_mas_history_mhs_data": {"secret": "secret"},
+    }) == {"_mas_history_archives": {"2023": {"o31.tt.count": 0}}}
+
+
+def test_chat_sync_tracks_accepted_snapshots_per_session_and_account():
+    runtime = make_persistent_upload_runtime([], _mas_d25_spent_d25=False)
+    ai = runtime.ai
+    runtime.upload()
+    runtime.persistent.sessions = {"total_sessions": 9}
+    runtime.store._mas_getAffection = lambda: 55
+    for ai.chat_session in (1, 2, 2, 0, 9, 1):
+        runtime.upload(only_if_changed=True)
+    assert len(runtime.uploaded) == 4
+    assert set(ai.savefile_uploads) == {0, 1, 2, 9}
+    runtime.persistent._mas_d25_spent_d25 = True
+    runtime.upload(only_if_changed=True)
+    assert runtime.uploaded[-1]["_mas_d25_spent_d25"] is True
+    assert runtime.uploaded[-1]["mas_affection"] == 55
+    runtime.persistent._mas_player_bday = datetime.date(2001, 1, 2)
+    runtime.upload(only_if_changed=True)
+    assert runtime.uploaded[-1]["mas_player_bday"] == [2001, 1, 2]
+    ai.ciphertext = "second-account"
+    runtime.upload(only_if_changed=True)
+    ai.provider_manager.get_api_url = lambda: "https://second.test/api"
+    runtime.upload(only_if_changed=True)
+    runtime.upload(only_if_changed=True)
+    assert len(runtime.uploaded) == 8
+    runtime.upload()  # Manual re-upload even when the snapshot matches.
+    assert len(runtime.uploaded) == 9
+
+
+def test_chat_sync_honors_marker_and_access_and_retries_after_failure():
+    runtime = make_persistent_upload_runtime([])
+    ai = runtime.ai
+    runtime.store.maica.savefile_access_marker_exists = lambda: False
+    runtime.upload()
+    runtime.upload(only_if_changed=True)
+    runtime.store.maica.savefile_access_marker_exists = lambda: True
+    ai.savefile_access = False
+    runtime.upload(only_if_changed=True)
+    ai.savefile_access = True
+    ai.ciphertext = None
+    runtime.upload()
+    assert runtime.uploaded == []
+    assert not ai.savefile_uploads
+    ai.ciphertext = "saved-token"
+    upload = ai.upload_save
+    ai.upload_save = lambda payload: {"success": False, "exception": "private"}
+    runtime.upload(only_if_changed=True)
+    assert not ai.savefile_uploads
+    assert "accepted=False" in runtime.logs[-1]
+    ai.upload_save = upload
+    runtime.upload(only_if_changed=True)
+    assert len(runtime.uploaded) == 1
+    assert "accepted=True" in runtime.logs[-1]
+
+
+@pytest.mark.parametrize("stage", ["snapshot", "fingerprint"])
+def test_chat_sync_preparation_failure_is_private_and_retryable(monkeypatch, stage):
+    runtime = make_persistent_upload_runtime(["private memory"])
+
+    def fail(*args):
+        raise ValueError("private error")
+
+    with monkeypatch.context() as patch:
+        if stage == "snapshot":
+            patch.setattr(runtime.store, "_mas_getAffection", fail)
+        else:
+            patch.setattr(maica_savefile, "savefile_fingerprint", fail)
+        runtime.upload(only_if_changed=True)
+
+    assert not runtime.uploaded and not runtime.ai.savefile_uploads
+    assert runtime.notifications == ["MAICA: Savefile failed to upload"]
+    assert "ValueError" in runtime.warnings[-1]
+    assert "private" not in str(runtime.logs + runtime.warnings)
+    runtime.upload(only_if_changed=True)
+    assert len(runtime.uploaded) == 1
+
+
+def test_savefile_rejection_does_not_log_backend_echo_or_exception(monkeypatch, caplog):
+    client = _make_legality_client()
+    client.chat_session = 1
+    monkeypatch.setattr(maica, "savefile_access_marker_exists", lambda: True)
+    monkeypatch.setattr(maica, "logger", logging.getLogger("test-savefile"))
+    monkeypatch.setattr("requests.post", lambda *a, **k: SimpleNamespace(
+        status_code=400, json=lambda: {"success": False, "exception": "private response"}
+    ))
+    assert not client.upload_save({})["success"]
+
+    def fail(*args, **kwargs):
+        raise ValueError("private exception")
+
+    monkeypatch.setattr("requests.post", fail)
+    assert not client.upload_save({})["success"]
+    assert "HTTP 400" in caplog.text and "ValueError" in caplog.text
+    assert "private" not in caplog.text
+
+
+def test_rss_empty_feed_and_partially_readable_announcements(monkeypatch):
+    import maica_rss_provider as rss
+
+    feed = SimpleNamespace(entries=[], bozo=True, bozo_exception=IOError("offline"))
+    monkeypatch.setattr(rss.feedparser, "parse", lambda url: feed)
+    assert rss.get_log() == {"title": "", "content": [], "version": 0}
+    feed.entries.extend([
+        {"title": "News", "summary": "<p>Available</p>", "link": "https://example.test/12"},
+        {"title": "News", "summary": None},
+        {"title": "News", "summary": "<p>Older</p>", "link": "https://example.test/old"},
+    ])
+    assert rss.get_log() == {"title": "News", "content": ["Available", "Older"], "version": 12}
+
+
 def test_upload_persistent_dict_does_not_overwrite_backend_with_invalid_additions():
-    upload, ai, uploaded, notifications, warnings = make_persistent_upload_runtime(
+    runtime = make_persistent_upload_runtime(
         ["a" * 1537]
     )
-    ai.target_lang = "zh"
-    upload()
+    runtime.ai.target_lang = "zh"
+    runtime.upload()
 
-    assert uploaded == []
-    assert notifications == [
+    assert runtime.uploaded == []
+    assert runtime.notifications == [
         "MAICA: Savefile upload cancelled because MFocus information is invalid"
     ]
+    warnings = runtime.warnings
     assert len(warnings) == 1
     assert "item 0" in warnings[0]
     assert "maximum is 1536" in warnings[0]

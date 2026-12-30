@@ -295,6 +295,8 @@ class MaicaAi(ChatBotInterface):
         self.error_message = None
         self.error_protocol_code = None
         self.chat_session = 1
+        # Last accepted savefile fingerprint for each session this run.
+        self.savefile_uploads = {}
         self.wss_session = None
         self.wss_thread = None
         self._intentional_ws_closes = set()
@@ -1981,10 +1983,10 @@ class MaicaAi(ChatBotInterface):
             )
             result = res.json()
             if not result.get("success", False):
-                logger.error("upload_save:: backend rejected request: {}".format(result))
+                logger.error("upload_save:: backend rejected request (HTTP {})".format(res.status_code))
             return result
         except Exception as e:
-            logger.error("upload_save:: POST /savefile failed: {}".format(e))
+            logger.error("upload_save:: POST /savefile failed ({})".format(type(e).__name__))
             return {"success": False, "exception": str(e)}
 
     def get_history(self, lines = 0):

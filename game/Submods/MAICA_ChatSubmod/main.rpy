@@ -31,6 +31,8 @@ label maica_talking(mspire = False, prepared = False):
         from store.maica import maica_instance as ai
         import bot_interface
         import traceback
+        if not mspire:
+            store._upload_persistent_dict(only_if_changed=True)
         ai.content_func = store.mas_ptod._update_console_history
         store.action = {}
         if mspire:

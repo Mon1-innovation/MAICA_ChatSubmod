@@ -1,11 +1,27 @@
 from __future__ import unicode_literals
 
+import datetime
+import hashlib
 import json
 
 
 PLAYER_ADDITIONS_KEY = "mas_player_additions"
 PLAYER_ADDITIONS_MAX_ITEMS = 512
 PLAYER_ADDITION_MAX_BYTES = 1536
+
+# Current MAS flags are reset by MASHistorySaver. Keep them separate from
+# archived periods, including the two halves of a single New Year's holiday.
+HISTORY_KEY = "_mas_history_archives"
+HOLIDAY_EVENTS = {
+    "_mas_d25_spent_d25": "d25.actions.spent_d25",
+    "_mas_nye_spent_nye": "nye.actions.spent_nye",
+    "_mas_nye_spent_nyd": "nye.actions.spent_nyd",
+    "_mas_f14_spent_f14": "f14.actions.spent_f14",
+    "_mas_player_bday_spent_time": "player_bday.spent_time",
+    "_mas_bday_said_happybday": "922.actions.said_happybday",
+    "_mas_o31_tt_count": "o31.tt.count",
+}
+HISTORY_EVENTS = frozenset(HOLIDAY_EVENTS.values())
 
 PERSISTENT_UPLOAD_KEYS = (
     "mas_playername",
@@ -122,13 +138,71 @@ PERSISTENT_UPLOAD_KEYS = (
     "_mas_player_bday_spent_time",
     "_mas_d25_spent_d25",
     "_mas_o31_tt_count",
+    "_mas_history_archives",
     "sessions",
 )
 
 try:
     TEXT_TYPES = (basestring,)
+    INTEGER_TYPES = (int, long)
 except NameError:
     TEXT_TYPES = (str,)
+    INTEGER_TYPES = (int,)
+
+
+def _valid_event(key, value):
+    if key == "o31.tt.count":
+        return isinstance(value, INTEGER_TYPES) and not isinstance(value, bool) and value >= 0
+    return isinstance(value, bool)
+
+
+def _sanitize_history(archives):
+    """None means unknown. Only a successfully read empty history may send {}."""
+    if not isinstance(archives, dict):
+        return None
+    result = {}
+    for year, events in archives.items():
+        if isinstance(year, INTEGER_TYPES):
+            year = str(year)
+        if (not isinstance(year, TEXT_TYPES) or len(year) != 4
+                or not all(c in "0123456789" for c in year)
+                or not isinstance(events, dict) or year in result):
+            return None
+        for key, value in events.items():
+            if key not in HISTORY_EVENTS or value is None:
+                continue
+            if not _valid_event(key, value):
+                return None
+            result.setdefault(year, {})[key] = value
+    return result
+
+
+def read_mas_history(store):
+    """Read all seven public MAS lookups as one snapshot, or omit it entirely."""
+    try:
+        history = store.mas_history
+        archives = {}
+        for key in HISTORY_EVENTS:
+            for year, (status, value) in store.mas_HistLookup_all(key).items():
+                if status == history.L_FOUND:
+                    if value is not None:
+                        archives.setdefault(year, {})[key] = value
+                elif status not in (history.L_NO_YEAR, history.L_NO_KEY):
+                    return None
+        return _sanitize_history(archives)
+    except Exception:
+        # Earlier MAS versions and unreadable archives must not block the rest
+        # of the savefile or turn a partial lookup into evidence of absence.
+        return None
+
+
+def savefile_fingerprint(api_url, token, payload):
+    """Track successful uploads in memory without retaining a second copy of the save."""
+    # Play time and affection change during ordinary play. Include both on
+    # every upload, but don't let them alone trigger a new upload per chat.
+    stable = {k: v for k, v in payload.items() if k not in ("sessions", "mas_affection")}
+    data = json.dumps([api_url, token, stable], sort_keys=True, ensure_ascii=True)
+    return hashlib.sha256(data.encode("ascii")).digest()
 
 
 def select_monika_nickname(persistent_value, runtime_value=None):
@@ -233,6 +307,21 @@ def sanitize_persistent_dict(values, allowed_keys=PERSISTENT_UPLOAD_KEYS):
         if key == PLAYER_ADDITIONS_KEY:
             validate_player_additions(value)
             sanitized[key] = list(value)
+        elif key == HISTORY_KEY:
+            history = _sanitize_history(value)
+            if history is not None:
+                sanitized[key] = history
+        elif key in HOLIDAY_EVENTS:
+            if _valid_event(HOLIDAY_EVENTS[key], value):
+                sanitized[key] = value
+        elif key == "mas_player_bday":
+            if (isinstance(value, (list, tuple)) and len(value) == 3
+                    and all(isinstance(n, INTEGER_TYPES) and not isinstance(n, bool) for n in value)):
+                try:
+                    datetime.date(*value)
+                except (ValueError, OverflowError):
+                    continue
+                sanitized[key] = list(value)
         else:
             sanitized[key] = _sanitize_value(value, allowed_keys)
     return sanitized

@@ -456,6 +456,8 @@ translate chinese strings:
     # game/Submods/MAICA_ChatSubmod/header.rpy:345
     old "> Upload chat history to session [store.maica.maica_instance.chat_session]"
     new "> 上传对话历史到会话 [store.maica.maica_instance.chat_session]"
+    old "> Upload MAS savefile to session [store.maica.maica_instance.chat_session]"
+    new "> 上传MAS存档到会话 [store.maica.maica_instance.chat_session]"
     # game/Submods/MAICA_ChatSubmod/header.rpy:353
     old "> MAICA params and settings {size=-10}*May need restarting to take effect"
     new "> MAICA参数与设置 {size=-10}*部分选项重新连接生效"
@@ -761,8 +763,8 @@ translate chinese strings:
     old "Advanced parameters could significantly affect the model's performance.\n* The default is already the best field-tested config, so it's not suggested to enable this"
     new "高级参数可能大幅影响模型的表现.\n* 默认的高级参数已经是实践中的普遍最优配置, 不建议启用"
     # game/Submods/MAICA_ChatSubmod/header.rpy:1500
-    old "Model will ignore savefile data if this is disabled.\n* MAICA Blessland uploads savefile on each restart automatically"
-    new "关闭时, 模型将不会使用存档数据.\n* 每次重启游戏将自动上传存档数据"
+    old "Model will ignore savefile data if this is disabled.\n* MAICA Blessland uploads savefile on require automatically"
+    new "关闭时, 模型将不会使用存档数据.\n* 游戏将自动上传存档数据"
     # game/Submods/MAICA_ChatSubmod/header.rpy:1506
     old "Each session stores and applies history context independently.\n* Set to 0 to disable context (single round conversation)"
     new "每个session独立保存和应用对话记录.\n* 设为0以不记录和不使用对话记录(单轮对话)"
