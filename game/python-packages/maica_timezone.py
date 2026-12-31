@@ -6,20 +6,23 @@ import os
 import re
 import time
 
+# Optional imports can fail inside the packages. Ren'Py 8 ships zoneinfo
+# alongside a sysconfig stub without get_config_var, and its resource loader
+# can raise plain Exception. Keep the remaining sources available independently.
 try:
     from zoneinfo import ZoneInfo
-except ImportError:
+except Exception:
     ZoneInfo = None
 
 try:
     import pytz
-except ImportError:
+except Exception:
     pytz = None
 
 try:
     # MAS ships this mapping even when its pytz package has no zoneinfo files.
     from tzlocal.windows_tz import tz_win
-except ImportError:
+except Exception:
     tz_win = {}
 
 
@@ -50,7 +53,8 @@ def _windows_dst_disabled():
         path = r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation"
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path) as key:
             return bool(winreg.QueryValueEx(key, "DynamicDaylightTimeDisabled")[0])
-    except (ImportError, IOError, OSError):
+    except Exception:
+        # Ren'Py ports may expose only part of the registry API.
         return False
 
 
@@ -69,7 +73,8 @@ def _system_names(windows, android):
             # Read the Windows key and its IANA mapping without loading pytz data.
             from tzlocal.win32 import get_localzone_name
             yield get_localzone_name()
-        except (ImportError, IOError, OSError, LookupError, ValueError):
+        except Exception:
+            # Registry access and tzlocal's own optional imports can fail.
             pass
 
     yield os.environ.get("TZ")
@@ -79,7 +84,7 @@ def _system_names(windows, android):
     # A live zoneinfo link takes precedence over a stale /etc/timezone.
     try:
         yield os.path.realpath("/etc/localtime")
-    except (OSError, ValueError):
+    except (AttributeError, OSError, ValueError):
         pass
     for path in ("/etc/timezone", "/etc/TZ", "/var/db/zoneinfo"):
         try:
@@ -91,7 +96,13 @@ def _system_names(windows, android):
 
 
 def _zone_name(value):
-    if not value:
+    # Java bridges can return bytes. IANA identifiers are ASCII.
+    if isinstance(value, bytes):
+        try:
+            value = value.decode("ascii")
+        except UnicodeError:
+            return None
+    if not isinstance(value, type(u"")) or not value:
         return None
     name = value.strip().lstrip(":")
     if name.startswith("/") and "/zoneinfo/" in name:
@@ -130,17 +141,32 @@ def _fixed_zone(offset):
     return None
 
 
+def _pytz_zone(name):
+    if not hasattr(pytz, "load_resources"):
+        return pytz.timezone(name)
+
+    # MAS's patched pytz.timezone enumerates every zone on first use. Missing
+    # files go through pkg_resources, which sends backslashes to Ren'Py on
+    # Windows. Read only the requested file without touching MAS's lazy index.
+    root = os.environ.get("PYTZ_TZDATADIR")
+    if root is None:
+        root = os.path.join(pytz._zdir, "zoneinfo")
+    with open(os.path.join(root, *name.split("/")), "rb") as stream:
+        return pytz.tzfile.build_tzinfo(str(name), stream)
+
+
 def _usable_zone(name, timestamp, offset):
     if name == "UTC" or name.startswith("Etc/GMT"):
         return name == _fixed_zone(offset)
-    for lookup in (ZoneInfo, pytz.timezone if pytz else None):
+    for lookup in (ZoneInfo, _pytz_zone if pytz is not None else None):
         if lookup is None:
             continue
         try:
             zone = lookup(name)
             local = datetime.datetime.fromtimestamp(timestamp, zone)
             return local.utcoffset().total_seconds() == offset
-        except (LookupError, IOError, OSError, ValueError):
+        except Exception:
+            # Ren'Py and third-party loaders can raise plain Exception here.
             continue
     # Without transition data we can still verify the identifier.
     return (
@@ -152,9 +178,13 @@ def _usable_zone(name, timestamp, offset):
 
 def get_system_timezone(windows=False, android=False):
     """Return a backend-compatible IANA name or None for language fallback."""
-    timestamp = int(time.time())
-    local = time.localtime(timestamp)
-    offset = calendar.timegm(local) - timestamp
+    try:
+        timestamp = int(time.time())
+        local = time.localtime(timestamp)
+        offset = calendar.timegm(local) - timestamp
+    except (OSError, OverflowError, ValueError):
+        return None
+
     for value in _system_names(windows, android):
         name = _zone_name(value)
         if name and _usable_zone(name, timestamp, offset):
